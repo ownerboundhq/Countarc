@@ -10,3 +10,23 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+  accountant:
+    build: .
+    profiles: ["local"]
+    command: ["python","local_files.py"]
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      COUNTARC_FILE_BIND: "0.0.0.0"
+      COUNTARC_FILE_DATA: "/data"
+    volumes:
+      - countarc-local:/data
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  countarc-local:

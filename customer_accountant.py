@@ -78,6 +78,9 @@ def outcome(kind,evidence):
         if kind=="shopify_settlement":
             from customer_shopify import outcome as shopify_outcome
             return shopify_outcome(evidence)
+        if kind=="file_review":
+            from file_imports import result
+            return result(evidence)
         if kind=="month_close":
             from month_close import result
             return result(evidence)
@@ -123,7 +126,10 @@ def discover(c,as_of):
     setting=c.execute("SELECT start_date FROM customer_settings WHERE singleton=1").fetchone()
     if not setting:
         from month_close import goals as close_goals
-        return close_goals(c,as_of) if exists(c,"close_current") else None
+        from file_imports import goals as file_goals
+        merged=close_goals(c,as_of)
+        merged.update(file_goals(c,as_of))
+        return merged if merged or exists(c,"close_current") or exists(c,"file_active") else None
     start=setting[0]
     provider=c.execute("SELECT provider FROM connections WHERE provider IN ('quickbooks','xero','wave')").fetchone()
     if provider and fresh(c,provider[0]) and exists(c,"accounting_evidence"):
@@ -164,6 +170,8 @@ def discover(c,as_of):
     goals.update(shopify_goals(c,start))
     from month_close import goals as close_goals
     goals.update(close_goals(c,as_of))
+    from file_imports import goals as file_goals
+    goals.update(file_goals(c,as_of))
     return goals
 def log(c,key,rev,tool,result):
     c.execute("INSERT INTO customer_work_log(objective_id,revision,tool,result,at) VALUES(?,?,?,?,?)",(key,rev,tool,result,stamp()))

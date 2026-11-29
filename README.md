@@ -1,6 +1,12 @@
 # Countarc
 Autonomous accounting employee — private connected-customer pilot.
 
+## Use your own records locally without API credentials
+
+Run `docker compose --profile local up --build accountant`. Open http://localhost:8082 and enter the access key printed in the logs. Start the accountant and upload Wave accounting CSV, Shopify Orders CSV, and CAD OFX bank statement. Confirm the account mapping once. Workpapers update automatically. Data persists in the private Docker volume; do not delete it. Linux/macOS: install requirements-agent.txt and run `python local_files.py` instead. Windows: Docker or WSL.
+
+Local-only pilot. Supported flat Wave export layouts need validation on actual customer files. Shopify order totals are cohorts, not recognized sales; date/amount matches are candidates, not verified reconciliation. No complete books, final close, live AI, or accounting write-back. Raw financial evidence is stored without database encryption; use an encrypted disk and restrict local access.
+
 ## Try the actual product offline
 No credentials, subscriptions or financial records required. On a computer with Docker Desktop / Docker Compose:
 
