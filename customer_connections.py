@@ -45,7 +45,9 @@ def tenant(owner):
     CREATE TABLE IF NOT EXISTS bank_transactions(id TEXT PRIMARY KEY,body TEXT NOT NULL,present INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS history_records(provider TEXT,kind TEXT,id TEXT,body TEXT,PRIMARY KEY(provider,kind,id));
     CREATE TABLE IF NOT EXISTS customer_settings(singleton INTEGER PRIMARY KEY CHECK(singleton=1),start_date TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS connection_audit(id INTEGER PRIMARY KEY,provider TEXT,action TEXT,at REAL);""")
+    CREATE TABLE IF NOT EXISTS connection_audit(id INTEGER PRIMARY KEY,provider TEXT,action TEXT,at REAL);
+    CREATE TABLE IF NOT EXISTS bank_link_intents(singleton INTEGER PRIMARY KEY CHECK(singleton=1),browser TEXT NOT NULL,expires REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS provider_environment(provider TEXT PRIMARY KEY,environment TEXT NOT NULL);""")
     return c
 @contextmanager
 def lock(owner):
@@ -121,11 +123,18 @@ def token_data(data,previous=None):
     expiry=int(data["expires_in"])
     if not 0<expiry<=86400*30: raise ValueError("Invalid token expiry")
     return dict(access_token=access,refresh_token=refresh),time.time()+expiry
+def environment(provider):
+    return os.getenv("QBO_ENVIRONMENT","sandbox") if provider=="quickbooks" else os.getenv("PLAID_ENV","sandbox") if provider=="plaid" else "production"
+def check_environment(c,provider):
+    row=c.execute("SELECT environment FROM provider_environment WHERE provider=?",(provider,)).fetchone()
+    if row and row[0]!=environment(provider): raise ValueError("Provider environment changed; use a separate workspace")
 def save_connection(c,provider,company,data,expires):
+    check_environment(c,provider)
     old=c.execute("SELECT company FROM connections WHERE provider=?",(provider,)).fetchone()
     if old and old[0]!=company: raise ValueError("Disconnecting does not permit replacing a company's historical records; use a separate reviewed workspace")
     if provider!="plaid" and c.execute("SELECT 1 FROM connections WHERE provider NOT IN (?, 'plaid')",(provider,)).fetchone(): raise ValueError("One accounting company per pilot workspace")
     with c:
+        c.execute("INSERT OR IGNORE INTO provider_environment VALUES(?,?)",(provider,environment(provider)))
         if old:
             c.execute("UPDATE connections SET secret=?,expires=?,state='queued',next_at=0,detail=NULL WHERE provider=?",(seal(data),expires,provider))
         else: c.execute("INSERT INTO connections VALUES(?,?,?,?,'queued',0,NULL,NULL)",(provider,company,seal(data),expires))
@@ -167,15 +176,19 @@ def plaid(path,body):
     if env=="production" and os.getenv("COUNTARC_ENABLE_PAID_BANK_API")!="yes": raise RuntimeError("Production bank access not authorized")
     payload=dict(body,client_id=os.environ["PLAID_CLIENT_ID"],secret=os.environ["PLAID_SECRET"])
     return request_json("https://"+env+".plaid.com"+path,{"Content-Type":"application/json"},json.dumps(payload).encode())
-def link_token(owner):
-    with tenant(owner) as c:
+def link_token(owner,browser):
+    with lock(owner),tenant(owner) as c:
         if c.execute("SELECT 1 FROM connections WHERE provider='plaid'").fetchone(): raise ValueError("One bank Item per pilot workspace")
-    data=plaid("/link/token/create",dict(client_name="Countarc",language="en",country_codes=["CA"],user={"client_user_id":owner},products=["transactions"],transactions={"days_requested":730}))
-    return data["link_token"]
-def link_exchange(owner,public_token):
+        data=plaid("/link/token/create",dict(client_name="Countarc",language="en",country_codes=["CA"],user={"client_user_id":owner},products=["transactions"],transactions={"days_requested":730}))
+        with c: c.execute("INSERT OR REPLACE INTO bank_link_intents VALUES(1,?,?)",(browser,time.time()+1800))
+        return data["link_token"]
+def link_exchange(owner,public_token,browser):
     if not isinstance(public_token,str) or not 1<=len(public_token)<=2048: raise ValueError("Invalid Link token")
     with lock(owner),tenant(owner) as c:
         if c.execute("SELECT 1 FROM connections WHERE provider='plaid'").fetchone(): raise ValueError("Bank already connected")
+        intent=c.execute("SELECT browser,expires FROM bank_link_intents WHERE singleton=1").fetchone()
+        if not intent or intent[0]!=browser or intent[1]<=time.time(): raise ValueError("Start bank authorization in this browser first")
+        with c: c.execute("DELETE FROM bank_link_intents WHERE singleton=1")
         data=plaid("/item/public_token/exchange",{"public_token":public_token})
         save_connection(c,"plaid",data["item_id"],{"access_token":data["access_token"]},0)
 def sync_bank(c,row):
@@ -238,6 +251,7 @@ def tick(owner):
         for row in c.execute("SELECT * FROM connections WHERE state IN ('queued','retry','ready') AND next_at<=?",(time.time(),)).fetchall():
             provider=row["provider"]
             try:
+                check_environment(c,provider)
                 if provider=="plaid": detail=sync_bank(c,row)
                 else:
                     token=refresh(c,row)

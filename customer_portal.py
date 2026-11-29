@@ -82,11 +82,13 @@ def create_app():
         return redirect("/")
     @app.post("/bank/link")
     def bank_link():
-        try: return jsonify(link_token=cc.link_token(owner()))
+        user=owner()
+        try: return jsonify(link_token=cc.link_token(user,session["browser"]))
         except Exception: abort(502,"Bank provider unavailable or already connected")
     @app.post("/bank/exchange")
     def bank_exchange():
-        try: cc.link_exchange(owner(),request.form.get("public_token"))
+        user=owner()
+        try: cc.link_exchange(user,request.form.get("public_token"),session["browser"])
         except Exception: abort(502,"Bank authorization failed")
         return jsonify(status="queued")
     @app.post("/pause/<provider>")
