@@ -1,0 +1,102 @@
+"""Customer connectivity portal; separate from legacy single-user accounting UI."""
+import os,secrets,hmac,time
+from datetime import date,timedelta
+from flask import Flask,session,request,redirect,abort,render_template_string,jsonify
+import customer_connections as cc
+
+def create_app():
+    app=Flask(__name__)
+    secret=os.environ["COUNTARC_SESSION_KEY"]
+    if len(secret)<32: raise RuntimeError("Use a randomly generated session key of at least 32 characters")
+    app.secret_key=secret
+    app.config.update(SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE="Lax",SESSION_COOKIE_SECURE=os.environ["COUNTARC_PUBLIC_URL"].startswith("https://"),PERMANENT_SESSION_LIFETIME=timedelta(hours=8),MAX_CONTENT_LENGTH=16384)
+    cc.callback("google");cc.vault();cc.root()
+    def owner():
+        value=session.get("owner")
+        if not value: abort(401)
+        return value
+    @app.before_request
+    def protect():
+        if "browser" not in session: session["browser"]=secrets.token_urlsafe(32)
+        if "csrf" not in session: session["csrf"]=secrets.token_urlsafe(32)
+        if request.method=="POST" and not hmac.compare_digest(session["csrf"],request.form.get("csrf","")): abort(403)
+    @app.after_request
+    def headers(r):
+        r.headers["Cache-Control"]="no-store"
+        r.headers["Referrer-Policy"]="no-referrer"
+        r.headers["X-Content-Type-Options"]="nosniff"
+        r.headers["X-Frame-Options"]="DENY"
+        return r
+    @app.get("/")
+    def home():
+        user=session.get("owner");rows=[];choices=[];start=""
+        if user:
+            with cc.tenant(user) as c:
+                rows=[dict(r) for r in c.execute("SELECT provider,state,detail FROM connections ORDER BY provider")]
+                pending=c.execute("SELECT choices,expires FROM pending_companies WHERE provider='xero'").fetchone()
+                if pending and pending[1]>time.time():
+                    import json
+                    choices=json.loads(pending[0])
+                r=c.execute("SELECT start_date FROM customer_settings WHERE singleton=1").fetchone()
+                start=r[0] if r else ""
+        return render_template_string(PAGE,user=user,rows=rows,choices=choices,csrf=session["csrf"],providers={p:cc.configured(p) for p in cc.OAUTH},bank=bool(os.getenv("PLAID_CLIENT_ID") and os.getenv("PLAID_SECRET")),start=start,today=date.today().isoformat())
+    @app.post("/oauth/<provider>/start")
+    def start(provider):
+        if provider not in cc.OAUTH or not cc.configured(provider): abort(503,"Provider setup required")
+        return redirect(cc.begin(provider,session["browser"],None if provider=="google" else owner()))
+    @app.get("/oauth/<provider>/callback")
+    def callback(provider):
+        if provider not in cc.OAUTH: abort(404)
+        try:
+            user=None if provider=="google" else owner()
+            state=cc.consume(provider,request.args.get("state"),session["browser"],user)
+            if request.args.get("error") or not request.args.get("code"): abort(400,"Authorization declined or incomplete")
+            params=dict(grant_type="authorization_code",code=request.args["code"])
+            if provider=="google": params["code_verifier"]=state["verifier"]
+            data=cc.exchange(provider,**params)
+            if provider=="google":
+                user=cc.register_identity(cc.google_claims(data["id_token"],state["nonce"]))
+                session.clear();session["owner"]=user;session["browser"]=secrets.token_urlsafe(32);session["csrf"]=secrets.token_urlsafe(32);session.permanent=True
+            else: cc.authorize_accounting(user,provider,data,request.args.get("realmId"))
+            return redirect("/")
+        except (ValueError,KeyError,RuntimeError): abort(400,"Authorization could not be completed. Restart the connection.")
+        except Exception as e:
+            from werkzeug.exceptions import HTTPException
+            if isinstance(e,HTTPException): raise
+            abort(502,"Provider unavailable or authorization failed")
+    @app.post("/choose-xero")
+    def choose():
+        try: cc.choose_xero(owner(),request.form["company"])
+        except ValueError: abort(400,"Choose an authorized organization")
+        return redirect("/")
+    @app.post("/history")
+    def history():
+        user=owner()
+        try:
+            start=date.fromisoformat(request.form["start"])
+            if start>date.today(): raise ValueError()
+        except (KeyError,ValueError): abort(400,"Choose a valid history start date")
+        with cc.lock(user),cc.tenant(user) as c:
+            c.execute("INSERT OR REPLACE INTO customer_settings VALUES(1,?)",(start.isoformat(),))
+            c.execute("UPDATE connections SET next_at=0 WHERE state IN ('ready','queued','retry')")
+        return redirect("/")
+    @app.post("/bank/link")
+    def bank_link():
+        try: return jsonify(link_token=cc.link_token(owner()))
+        except Exception: abort(502,"Bank provider unavailable or already connected")
+    @app.post("/bank/exchange")
+    def bank_exchange():
+        try: cc.link_exchange(owner(),request.form.get("public_token"))
+        except Exception: abort(502,"Bank authorization failed")
+        return jsonify(status="queued")
+    @app.post("/pause/<provider>")
+    def pause(provider):
+        if provider not in ("quickbooks","xero","wave","plaid"): abort(404)
+        cc.pause(owner(),provider);return redirect("/")
+    @app.post("/logout")
+    def logout():
+        session.clear();return redirect("/")
+    return app
+
+PAGE="""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Countarc · Connect</title><style>body{background:#f4f7f8;color:#173747;font:16px system-ui;margin:0}main{max-width:680px;margin:40px auto;padding:20px}section{background:white;padding:24px;border-radius:16px;margin:16px 0;border:1px solid #dce4e8}button{background:#173747;color:white;border:0;padding:12px 18px;border-radius:8px;font:inherit;margin:6px 0;cursor:pointer}button:disabled{opacity:.5;cursor:default}input,select{padding:10px;font:inherit}small{color:#455d6a}h1{letter-spacing:-1px}p{line-height:1.5}</style><main><h1>countarc.</h1><p>Connect your financial systems · private connectivity pilot</p>{% if not user %}<section><h2>Meet your accountant</h2><p>Create your account or sign in securely with Google.</p><form method=post action="/oauth/google/start"><input type=hidden name=csrf value="{{csrf}}"><button {% if not providers.google %}disabled{% endif %}>Continue with Google</button></form>{% if not providers.google %}<small>Google sign-in requires administrator configuration.</small>{% endif %}</section>{% else %}<section><h2>1. Connect accounting software</h2><p>Sign in directly with your provider. Countarc never asks for your accounting password.</p>{% for p,n in [('quickbooks','QuickBooks Online'),('xero','Xero'),('wave','Wave')] %}<form method=post action="/oauth/{{p}}/start"><input type=hidden name=csrf value="{{csrf}}"><button {% if not providers[p] %}disabled{% endif %}>Connect {{n}}</button>{% if not providers[p] %} <small>Setup required</small>{% endif %}</form>{% endfor %}{% if choices %}<form method=post action="/choose-xero"><input type=hidden name=csrf value="{{csrf}}"><label>Select your Xero organization <select name=company>{% for c in choices %}<option value="{{c.id}}">{{c.name}}</option>{% endfor %}</select></label><button>Confirm organization</button></form>{% endif %}<small>Wave and Xero request read scopes. QuickBooks accounting permission is broader; Countarc uses read endpoints only.</small></section><section><h2>2. Connect your bank</h2><p>Authorize transaction retrieval through Plaid Link. No bank passwords enter Countarc.</p><button id=bank {% if not bank %}disabled{% endif %}>Connect bank</button><p id=bank-status role=status></p>{% if not bank %}<small>Bank provider setup required.</small>{% endif %}</section><section><h2>3. Choose history</h2><form method=post action="/history"><input type=hidden name=csrf value="{{csrf}}"><label>Review records from <input type=date name=start max="{{today}}" value="{{start}}" required></label><button>Save date</button></form><small>Bank history depends on institution availability; accounting retrieval is limited to supported records.</small></section><section><h2>Your connection status</h2>{% for r in rows %}<p><strong>{{r.provider}}</strong> · {{r.state}}<br><small>{{r.detail or 'Awaiting background worker'}}</small></p><form method=post action="/pause/{{r.provider}}"><input type=hidden name=csrf value="{{csrf}}"><button>Pause retrieval</button></form>{% else %}<p>Connect your first system to begin.</p>{% endfor %}<p><a href="/">Refresh status</a></p><small>Read-only evidence. No ledger postings, tax filings, or transfers. Pausing stops future retrieval; revoke access in the provider to disconnect fully.</small></section><form method=post action="/logout"><input type=hidden name=csrf value="{{csrf}}"><button>Sign out</button></form>{% if bank %}<script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script><script>const csrf={{csrf|tojson}};async function post(path,data){const response=await fetch(path,{method:'POST',body:new URLSearchParams({...data,csrf})});if(!response.ok)throw Error('Connection unavailable');return response.json()}document.getElementById('bank').onclick=async()=>{const status=document.getElementById('bank-status');try{const t=await post('/bank/link',{});Plaid.create({token:t.link_token,onSuccess:async(public_token)=>{try{await post('/bank/exchange',{public_token});location.reload()}catch(e){status.textContent='Bank connection failed. Try again.'}},onExit:()=>{status.textContent='Bank authorization closed.'}}).open()}catch(e){status.textContent='Bank connection unavailable.'}}</script>{% endif %}{% endif %}</main></html>"""
+if __name__=="__main__": create_app().run(host="127.0.0.1",port=8081)
