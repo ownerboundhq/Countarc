@@ -72,3 +72,47 @@ class BankLedgerTests(unittest.TestCase):
         result=client.get("/bank-journal.csv")
         self.assertEqual(result.status_code,200);self.assertIn(b"expense:fees",result.data)
         self.assertIn(b"Verified bank bookkeeping",client.get("/").data)
+
+    def test_year_of_autonomous_posting_and_monthly_expected_results(self):
+        self.prepare()
+        with cc.tenant(self.a) as c:
+            with c:
+                c.execute("DELETE FROM bank_transactions")
+                for month in range(1,13):
+                    for kind,amount,name in [("fee","25.00","Monthly fee"),("deposit","-1000.00","Deposit")]:
+                        id=f"{kind}-{month}"
+                        x=dict(id=id,account_id="bank",date=f"2025-{month:02d}-01",currency="CAD",amount=amount,pending=False,name=name)
+                        c.execute("INSERT INTO bank_transactions VALUES(?,?,1)",(id,json.dumps(x)))
+            ca.run(c,as_of=date(2026,1,1))
+            bl.approve(c,"fee-1","fees",True,True)
+            ca.run(c,as_of=date(2026,1,1))
+            v=bl.summary(c)
+            self.assertEqual((v["entries"],v["classified"],v["suspense"]),(24,12,12))
+            self.assertEqual(v["expenses"],{"CAD":30000})
+            self.assertEqual(v["movement"],{"CAD":1170000})
+            self.assertEqual(v["unclassified_in"],{"CAD":1200000})
+            self.assertEqual(len(v["months"]),12)
+            for m in v["months"]:
+                self.assertEqual((m["entries"],m["classified"],m["inflow"],m["outflow"],m["expenses"],m["unclassified_in"]),(2,1,100000,2500,2500,100000))
+            self.assertEqual(sum(x[5] for x in bl.export_rows(c)),0)
+            n=c.execute("SELECT COUNT(*) FROM bank_journal").fetchone()[0]
+            ca.run(c,as_of=date(2026,1,1))
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM bank_journal").fetchone()[0],n)
+            # Source removal is reflected immediately, without relying on the worker.
+            with c: c.execute("UPDATE bank_transactions SET present=0 WHERE id='fee-12'")
+            self.assertEqual(bl.summary(c)["expenses"],{"CAD":27500})
+            self.assertEqual(bl.summary(c)["entries"],23)
+            self.assertEqual(len(bl.export_rows(c)),46)
+    def test_correction_requires_new_policy_and_immutable_history(self):
+        self.prepare()
+        with cc.tenant(self.a) as c:
+            first=bl.approve(c,"B2","fees",False,True)
+            with c:
+                c.execute("INSERT INTO accounting_evidence VALUES('account','other',?,1,'now')",(json.dumps(dict(id="other",name="Other expense",account_type="Expense",currency="CAD",active=True)),))
+            with self.assertRaises(ValueError): bl.approve(c,"B2","other",False,True)
+            bl.revoke(c,first)
+            second=bl.approve(c,"B2","other",False,True)
+            self.assertNotEqual(first,second)
+            ca.run(c,as_of=date(2026,1,1))
+            self.assertIn("expense:other",[r[4] for r in bl.export_rows(c)])
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM expense_policy_history").fetchone()[0],3)

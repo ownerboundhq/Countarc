@@ -63,8 +63,8 @@ def approve(c,source_id,expense_id,recurring,confirmed):
     a=next((x for x in expenses if x["id"]==expense_id),None)
     if not tx or not a or tx["currency"]!=a["currency"]: raise ValueError("Select an eligible finalized withdrawal and same-currency expense account")
     description=norm(tx["name"]);cents=money(tx["amount"])
-    # One-off rules take precedence; conflicting overlapping recurring rules are refused.
-    key=hashlib.sha256(json.dumps([tx["account_id"],description,tx["currency"],cents,source_id,bool(recurring)],sort_keys=True).encode()).hexdigest()
+    # Conflicting overlapping policies are refused. The selected expense is part of the immutable approval identity.
+    key=hashlib.sha256(json.dumps([tx["account_id"],description,tx["currency"],cents,source_id,bool(recurring),expense_id],sort_keys=True).encode()).hexdigest()
     with c:
         conflicting=c.execute("""SELECT 1 FROM expense_policies WHERE active=1 AND bank_id=? AND description=? AND currency=? AND cents=? AND expense_id<>? AND (recurring=1 OR source_id=? OR ?=1)""",(tx["account_id"],description,tx["currency"],cents,expense_id,source_id,int(recurring))).fetchone()
         if conflicting: raise ValueError("Conflicting active policy; revoke it before approving another")
@@ -132,26 +132,45 @@ def verify(c,key,rev,artifact):
     rows=[tuple(r) for r in c.execute("SELECT line,date,currency,account,cents FROM bank_journal WHERE objective_id=? AND revision=? ORDER BY line",(key,rev))]
     expected=[(i,artifact["date"],artifact["currency"],l["account"],l["cents"]) for i,l in enumerate(artifact["lines"])]
     return len(rows)==2 and rows==expected and sum(r[-1] for r in rows)==0
+def current(c):
+    """Recheck current evidence as well as the stored journal, even between worker cycles."""
+    from customer_accountant import fresh,permission,digest,encode
+    p=permission(c)
+    if not p or not p[0] or not fresh(c,"quickbooks") or not fresh(c,"plaid"): return []
+    init(c)
+    setting=c.execute("SELECT start_date FROM customer_settings WHERE singleton=1").fetchone()
+    if not setting: return []
+    active={digest([role,kind,subject]):(digest(e),e) for (role,kind,subject),e in goals(c,setting[0]).items()}
+    result_rows=[]
+    for key,rev,body in c.execute("""SELECT o.id,o.revision,a.body FROM customer_objectives o JOIN customer_artifacts a ON a.objective_id=o.id AND a.revision=o.revision WHERE o.kind='bank_journal' AND o.state='verified' AND a.verified=1 ORDER BY o.id"""):
+        item=active.get(key)
+        if not item or item[0]!=rev: continue
+        try: a=result(item[1])
+        except (ValueError,TypeError,KeyError,ArithmeticError): continue
+        if encode(a)==body and verify(c,key,rev,a): result_rows.append((key,rev,a))
+    return result_rows
 def summary(c):
     from customer_accountant import fresh,permission
     p=permission(c)
-    if not p or not p[0] or not fresh(c,"quickbooks") or not fresh(c,"plaid"): return dict(entries=0,classified=0,suspense=0,expenses={},movement={},unclassified={},policies=[])
+    empty=dict(entries=0,classified=0,suspense=0,expenses={},movement={},unclassified={},unclassified_in={},unclassified_out={},months=[],policies=[])
+    if not p or not p[0] or not fresh(c,"quickbooks") or not fresh(c,"plaid"): return empty
     init(c)
-    totals=defaultdict(int);movement=defaultdict(int);unclassified=defaultdict(int);entries=classified=0
-    for key,rev,body in c.execute("""SELECT o.id,o.revision,a.body FROM customer_objectives o JOIN customer_artifacts a ON a.objective_id=o.id AND a.revision=o.revision WHERE o.kind='bank_journal' AND o.state='verified' AND a.verified=1"""):
-        a=json.loads(body)
-        if not verify(c,key,rev,a): continue
-        entries+=1;classified+=int(a["classified"]);movement[a["currency"]]+=a["lines"][0]["cents"]
-        if a["classified"]: totals[a["currency"]]+=a["lines"][1]["cents"]
-        else: unclassified[a["currency"]]+=a["lines"][1]["cents"]
-    return dict(entries=entries,classified=classified,suspense=entries-classified,expenses=dict(totals),movement=dict(movement),unclassified=dict(unclassified),policies=[dict(r) for r in c.execute("SELECT id,description,currency,cents,recurring,active FROM expense_policies ORDER BY created DESC")])
+    totals=defaultdict(int);movement=defaultdict(int);unclassified=defaultdict(int)
+    inflow=defaultdict(int);outflow=defaultdict(int);months={}
+    entries=classified=0
+    for key,rev,a in current(c):
+        cur=a["currency"];bank=a["lines"][0]["cents"];other=a["lines"][1]["cents"]
+        entries+=1;classified+=int(a["classified"]);movement[cur]+=bank
+        m=months.setdefault((a["date"][:7],cur),dict(month=a["date"][:7],currency=cur,entries=0,classified=0,inflow=0,outflow=0,expenses=0,unclassified_in=0,unclassified_out=0))
+        m["entries"]+=1;m["classified"]+=int(a["classified"])
+        m["inflow"]+=max(bank,0);m["outflow"]+=max(-bank,0)
+        if a["classified"]: totals[cur]+=other;m["expenses"]+=other
+        else:
+            unclassified[cur]+=other;inflow[cur]+=max(bank,0);outflow[cur]+=max(-bank,0)
+            m["unclassified_in"]+=max(bank,0);m["unclassified_out"]+=max(-bank,0)
+    return dict(entries=entries,classified=classified,suspense=entries-classified,expenses=dict(totals),movement=dict(movement),unclassified=dict(unclassified),unclassified_in=dict(inflow),unclassified_out=dict(outflow),months=[m for _,m in sorted(months.items())],policies=[dict(r) for r in c.execute("SELECT id,description,currency,cents,recurring,active FROM expense_policies ORDER BY created DESC")])
 def export_rows(c):
-    from customer_accountant import fresh,permission
-    p=permission(c)
-    if not p or not p[0] or not fresh(c,"quickbooks") or not fresh(c,"plaid"): return []
     rows=[]
-    for key,rev,body in c.execute("""SELECT o.id,o.revision,a.body FROM customer_objectives o JOIN customer_artifacts a ON a.objective_id=o.id AND a.revision=o.revision WHERE o.kind='bank_journal' AND o.state='verified' AND a.verified=1 ORDER BY o.id"""):
-        a=json.loads(body)
-        if verify(c,key,rev,a):
-            for line in a["lines"]: rows.append((key,rev,a["date"],a["currency"],line["account"],line["cents"],a["classification"]))
+    for key,rev,a in current(c):
+        for line in a["lines"]: rows.append((key,rev,a["date"],a["currency"],line["account"],line["cents"],a["classification"]))
     return rows
