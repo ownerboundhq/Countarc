@@ -211,7 +211,7 @@ def work(c,row,planner):
             else: log(c,key,rev,"reject","policy_denied")
         raise ValueError("Invalid agent decision")
     raise RuntimeError("Decision limit")
-def run(c,planner=None,as_of=None):
+def run(c,planner=None,as_of=None,coordinator=None):
     init(c)
     p=permission(c)
     if not p or not p[0]: return
@@ -225,8 +225,12 @@ def run(c,planner=None,as_of=None):
             artifact=c.execute("SELECT body,verified FROM customer_artifacts WHERE objective_id=? AND revision=?",(row["id"],row["revision"])).fetchone()
             if not artifact or not artifact[1] or artifact[0]!=encode(expected) or (expected["type"]=="bank_journal" and not bank_ledger.verify(c,row["id"],row["revision"],expected)):
                 c.execute("UPDATE customer_objectives SET state='pending',detail='Artifact failed revalidation',attempts=0,next_at=0 WHERE id=?",(row["id"],))
-    if planner is None:
-        planner=(lambda context:agent_core.gemini(c,context,tools=TOOLS)) if p[1] else local
+    if planner is None and p[1]:
+        from coordinator import run as coordinate
+        coordinate(c,decide=coordinator)
+        with c: c.execute("INSERT INTO customer_agent_runs(at,state,detail) VALUES(?,'processed',?)",(stamp(),"Workspace coordinator session executed"))
+        return
+    if planner is None: planner=local
     for row in c.execute("SELECT * FROM customer_objectives WHERE state IN ('pending','retry') AND next_at<=? ORDER BY updated,id LIMIT 250",(time.time(),)).fetchall():
         try: work(c,row,planner)
         except Exception as e:
