@@ -9,3 +9,6 @@ Set COUNTARC_BANK_OFX_FROM to an ISO cutover date. Import a single CAD bank-acco
 
 ## Objective agent
 Run python autonomous.py (or python agent_core.py; same worker). Default COUNTARC_AGENT_MODE=local uses deterministic policy. For actual Gemini reasoning set COUNTARC_AGENT_MODE=gemini, COUNTARC_AI_CONSENT=yes, GEMINI_API_KEY, GEMINI_MODEL and COUNTARC_AI_DAILY_CALLS (1–1000; actual billed usage depends on provider). Each decision receives only flags and prior bounded objective outcomes. No credentials or raw source evidence are sent to Gemini. Failed or invalid calls are retained, never silently replaced with a successful AI claim. No live external writes. Local pilot only.
+
+## Accounting platform selection
+Set COUNTARC_ACCOUNTING_PROVIDER=wave,quickbooks, or xero (one value) and COUNTARC_ACCOUNTING_READ_CONSENT=yes. Wave: WAVE_BUSINESS_ID and WAVE_ACCESS_TOKEN. QuickBooks: QBO_REALM_ID, QBO_ACCESS_TOKEN, QBO_ENVIRONMENT=sandbox or production. Xero: XERO_TENANT_ID and XERO_ACCESS_TOKEN. Use a separate database for each business/provider. The supervisor periodically reads normalized account and invoice evidence; tokens must be supplied securely and refreshed externally for now. No write support; no live validation yet. Missing source currency remains unknown. Never use snapshot balances as reconciled accounts receivable.

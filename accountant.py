@@ -29,6 +29,9 @@ def tick():
             if os.getenv("COUNTARC_SHOPIFY_PAYOUT_SYNC")=="yes":
                 from shopify_payouts import sync
                 task("shopify_payouts",lambda:sync(c),900)
+        if os.getenv("COUNTARC_ACCOUNTING_PROVIDER"):
+            from accounting_providers import sync as sync_accounting
+            task("accounting_evidence",lambda:sync_accounting(c),900)
         task("reconciliation",lambda:reconcile(c),300)
         now=datetime.now(timezone.utc)
         task("report:"+now.date().isoformat(),lambda:monthly(c,now.year,now.month),86400)
