@@ -21,3 +21,5 @@ Last functional commit: fcffc40c5a60da8e833ef741f107d3b55b4ab3c1. Four implement
 
 ## Agent-first objective loop
 Implemented persistent evidence-fingerprinted objectives, automatic escalation/reopening, objective decision memory used on subsequent reasoning, explicit native Gemini tool selection behind deterministic controls, retry budget and durable AI daily call cap. Local policy mode is deterministic, not AI. Tests pending. Live Gemini remains unverified. No external writes.
+
+Initial agent integration run 46303584749: 27 passed, one regression assertion failed because the agent records an extra intermediate settlement discrepancy. Updated regression to require both expected issue types resolved and none open; added native SDK simulated response tests, interrupted-decision recovery and amount mismatch investigation. Retest pending.

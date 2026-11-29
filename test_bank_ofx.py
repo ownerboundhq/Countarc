@@ -37,7 +37,8 @@ class BankOFX(unittest.TestCase):
         c=app.db()
         try:
             self.assertEqual(c.execute("SELECT COUNT(*) FROM actions WHERE state='verified'").fetchone()[0],1)
-            self.assertEqual(c.execute("SELECT COUNT(*) FROM accounting_issues WHERE state='resolved'").fetchone()[0],1)
+            self.assertEqual(set(r[0] for r in c.execute("SELECT kind FROM accounting_issues WHERE state='resolved'")),{"payout_unmatched","settlement_unverified"})
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM accounting_issues WHERE state='open'").fetchone()[0],0)
             self.assertEqual(c.execute("SELECT SUM(cents) FROM journal WHERE account='Bank'").fetchone()[0],11000)
             import_ofx(c,fixture(xml=True))
             self.assertEqual(c.execute("SELECT COUNT(*) FROM events WHERE source='bank'").fetchone()[0],1)

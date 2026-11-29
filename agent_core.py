@@ -30,8 +30,15 @@ def evidence(c,kind,subject):
         key=digest(body) if body else None
         verified=bool(eligible and settlement.verify(c,key,body,settlement.lookup(c,key,body)))
         action=c.execute("SELECT state FROM actions WHERE id=?",(key,)).fetchone() if key else None
-        reason="exact_evidence" if eligible else ("missing_reference" if not p[3] else "missing_or_conflicting_evidence")
-        return dict(body=body,eligible=eligible,verified=verified,action=action[0] if action else None,reason=reason,source=[list(p),related])
+        bank=[r for r in related if r[0]=="bank"]
+        exact=[r for r in bank if r[2]==p[0] and r[3]==0]
+        if eligible: reason="exact_evidence"
+        elif not p[3]: reason="missing_reference"
+        elif len(exact)>1 or sum(1 for r in related if r[0]=="shopify" and r[2]==p[0])>1: reason="ambiguous_reference"
+        elif bank and not exact: reason="amount_mismatch"
+        elif not bank: reason="missing_bank_evidence"
+        else: reason="settlement_policy_failed"
+        return dict(body=body,eligible=eligible,verified=verified,action=action[0] if action else None,reason=reason,source=[list(p),related],candidate_count=len(bank),exact_count=len(exact))
     if kind=="deposit":
         return dict(eligible=False,verified=False,reason="unmatched_bank_deposit",source=subject)
     return dict(eligible=False,verified=False,reason="source_exception",source=subject)
@@ -55,6 +62,10 @@ def discover(c):
                 c.execute("INSERT INTO objectives VALUES(?,?,?,?,?,?,?,0,0,?)",(key,kind,subject,json.dumps(ev),revision,state,"Discovered",now))
             elif old[0]!=revision or (old[1]=="verified" and not ev["verified"]) or (old[1]!="verified" and ev["verified"]):
                 c.execute("UPDATE objectives SET evidence=?,revision=?,state=?,detail=?,attempts=0,next_at=0,updated=? WHERE id=?",(json.dumps(ev),revision,state,"Evidence changed",now,key))
+                if state=="verified":
+                    recovered=c.execute("SELECT * FROM objectives WHERE id=?",(key,)).fetchone()
+                    trace(c,recovered,"recover_verify","verified")
+                    remember(c,recovered,"verified","receipt_verified")
             else:
                 c.execute("UPDATE objectives SET evidence=? WHERE id=?",(json.dumps(ev),key))
         for row in c.execute("SELECT id,kind,subject,state FROM objectives").fetchall():
@@ -112,7 +123,7 @@ def work(c,adapter,row,planner):
         ev=evidence(c,row["kind"],row["subject"])
         memory=[dict(r) for r in c.execute("SELECT outcome,reason FROM objective_memory WHERE objective_id=? ORDER BY at DESC LIMIT 3",(row["id"],))]
         # Only fixed enumerations and flags; never send source IDs, raw records, or untrusted notes.
-        context=dict(kind=row["kind"],eligible=ev["eligible"],verified=ev["verified"],action=ev.get("action"),reason=ev["reason"],inspected=inspected,memory=memory)
+        context=dict(kind=row["kind"],eligible=ev["eligible"],verified=ev["verified"],action=ev.get("action"),reason=ev["reason"],inspected=inspected,memory=memory,candidate_count=ev.get("candidate_count",0) if inspected else None,exact_count=ev.get("exact_count",0) if inspected else None)
         choice=planner(context)
         if not isinstance(choice,str) or choice not in TOOLS:
             trace(c,row,"rejected","Unknown tool"); raise ValueError("Unknown tool")
