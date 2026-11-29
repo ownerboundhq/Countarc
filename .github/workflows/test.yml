@@ -21,3 +21,9 @@ jobs:
           docker compose up -d --no-build
           trap 'docker compose logs --no-color; docker compose down' EXIT
           python ci_smoke.py
+      - name: Exercise persistent local file accountant over HTTP
+        run: |
+          docker compose --profile local build accountant
+          docker compose --profile local up -d --no-build accountant
+          trap 'docker compose --profile local down -v' EXIT
+          python ci_local_smoke.py
