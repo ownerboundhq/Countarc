@@ -1,10 +1,12 @@
 import unittest
 from unittest.mock import patch
-from test_onboarding import OnboardingTests
+import test_onboarding
 import app,onboarding,autonomous,initial_assessment
 from datetime import datetime,timezone
 
-class InitialAssessmentTests(OnboardingTests):
+class InitialAssessmentTests(unittest.TestCase):
+    setUp=test_onboarding.OnboardingTests.setUp
+    post=test_onboarding.OnboardingTests.post
     def prepare(self):
         onboarding.save(self.c,self.form)
         with self.c:
