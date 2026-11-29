@@ -1,2 +1,4 @@
 -r requirements.txt
 google-genai>=1.0,<2
+
+playwright>=1.51,<2
