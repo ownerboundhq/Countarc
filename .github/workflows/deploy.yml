@@ -1,0 +1,64 @@
+name: Deploy existing Countarc service
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Accounting tests']
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: countarc-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    # Disabled until the owner approves cloud usage and existing resources are configured.
+    if: >-
+      vars.COUNTARC_DEPLOY_APPROVED == 'yes' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    environment: countarc-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      SERVICE: ${{ vars.COUNTARC_SERVICE }}
+      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+      RUNTIME_ACCOUNT: ${{ vars.COUNTARC_RUNTIME_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Verify existing resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$PROJECT" && test -n "$REGION" && test -n "$SERVICE" && test -n "$REPOSITORY" && test -n "$RUNTIME_ACCOUNT"
+          gcloud artifacts repositories describe "$REPOSITORY" --project "$PROJECT" --location "$REGION" >/dev/null
+          URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format='value(status.url)')
+          test -n "$URL"
+          echo "PUBLIC_URL=$URL" >> "$GITHUB_ENV"
+          echo "IMAGE=$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/countarc:$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Build and publish application image
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -f Dockerfile.cloud -t "$IMAGE" .
+          docker push "$IMAGE"
+      - name: Update existing service
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE" --service-account "$RUNTIME_ACCOUNT" \
+            --port 8080 --min-instances 0 --max-instances 1 --concurrency 4 --timeout 300 \
+            --update-env-vars "COUNTARC_PUBLIC_URL=$PUBLIC_URL,COUNTARC_CUSTOMER_DATA=/tmp/countarc" \
+            --update-secrets "DATABASE_URL=countarc-database-url:latest,COUNTARC_SESSION_KEY=countarc-session-key:latest,COUNTARC_TOKEN_KEY=countarc-token-key:latest" --quiet
+          curl --fail --retry 3 "$PUBLIC_URL/healthz"
