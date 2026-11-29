@@ -6,7 +6,7 @@ Baseline: ccb43bf1769e8488483bf1c4397241d7bae20391. Entire tracked tree inspecte
 - [x] First integrated regression suite, 14/14 passed (run 46302554006).
 - [x] Action authorization/history and integrated annual inbox cycle, 15/15 passed (run 46302705137). Ten verified settlements, two unreconciled; no duplicate bank entries.
 - [x] Shopify payout sync and simulated transport tests: 20/20 passed (run 46302885824).
-- [ ] Native bank OFX and persistent discrepancy discovery awaiting CI. No live provider credentials used.
+- [x] Native bank OFX and persistent discrepancy discovery: 24/24 passed (run 46303166125). No live provider credentials used.
 - [ ] Live provider validation.
 - [ ] Existing shadow ledger migration: old payout rows used Bank directly. Do not reuse legacy ledger as verified; preserve it, rebuild from reviewed source exports in a fresh database. No silent rewrite.
 - [ ] AI tool-selection, durable accounting memory, bank and Wave live connections, complete accounting and statements, tenant isolation, live write authorization, 90% pilot measurement, production deployment.
@@ -15,3 +15,6 @@ No paid infrastructure or provider writes.
 
 ## Verified API documentation
 Shopify payout fields and permissions: https://shopify.dev/docs/api/admin-graphql/latest/objects/ShopifyPaymentsPayout ; account connection: https://shopify.dev/docs/api/admin-graphql/latest/objects/ShopifyPaymentsAccount . Only paid CAD deposits are posted to local transit. Wave moneyTransactionCreate is documented, but standard bank-to-bank transfers are not supported by that mutation: https://developer.waveapps.com/hc/en-us/articles/360057230751-Mutation-Create-Money-Transaction . No Wave write code enabled.
+
+## Verification boundary
+Last functional commit: fcffc40c5a60da8e833ef741f107d3b55b4ab3c1. Four implementation commits; 24 tests passed, zero failed in the final functional GitHub Actions run. The synthetic annual scenario verified 10 of 12 payouts; the other two are exceptions, not completed work. This is not a measured live-business autonomy rate. No external accounting write, tax filing, money movement, paid infrastructure, live provider credential, or live Gemini call occurred. This is a single-business local shadow-ledger pilot, not production-ready. Keep the original ledger preserved and review legacy postings before adopting the new settlement scheme.
