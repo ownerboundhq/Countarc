@@ -29,6 +29,8 @@ def cycle():
             for row in c.execute("SELECT id,body FROM actions WHERE state='verified'").fetchall():
                 if not adapter.verify(row[0],json.loads(row[1]),adapter.lookup(row[0],json.loads(row[1]))):
                     transition(c,row[0],'verified','needs_review','Evidence changed')
+        from issues import discover
+        discover(c)
     finally: c.close()
 if __name__=="__main__":
     while True:

@@ -27,6 +27,11 @@ def ingest(c,source,rows,*,provider=False):
     for r in rows:
         i=r["id"].strip(); day=date.fromisoformat(r["date"]).isoformat(); k=r["kind"]; a=cents(r["amount"]); t=cents(r.get("tax") or "0"); ref=r.get("ref","")
         if not i: raise ValueError("Missing ID")
+        if source=="bank" and not provider:
+            if i.startswith("ofx:"): raise ValueError("OFX transaction IDs are reserved")
+            bound=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bank_ofx_config'").fetchone()
+            cutoff=c.execute("SELECT cutoff FROM bank_ofx_config WHERE singleton=1").fetchone() if bound else None
+            if cutoff and day>=cutoff[0]: raise ValueError("CSV bank records overlap OFX cutover")
         if source=="shopify" and k=="payout" and not provider:
             if i.startswith("gid://shopify/ShopifyPaymentsPayout/"): raise ValueError("Provider payout IDs are reserved for API sync")
             bound=c.execute("SELECT 1 FROM sqlite_master WHERE type=\'table\' AND name=\'payout_sync_config\'").fetchone()
@@ -72,7 +77,12 @@ def home():
             f=request.files["file"]; raw=f.read(2_000_001)
             if len(raw)>2_000_000: abort(413)
             try:
-                with c: ingest(c,source,csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
+                if (f.filename or "").lower().endswith(".ofx"):
+                    if source!="bank": raise ValueError("OFX is a bank statement")
+                    from bank_ofx import import_ofx
+                    import_ofx(c,raw)
+                else:
+                    with c: ingest(c,source,csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
             except (ValueError,KeyError,ArithmeticError) as e: return ("Import rejected: "+str(e),400)
             return redirect("/")
         balances=c.execute("SELECT account,SUM(cents) total FROM journal GROUP BY account").fetchall()
@@ -80,9 +90,10 @@ def home():
         matched,unmatched,bank=reconcile(c)
         init_actions(c)
         actions=c.execute("SELECT id,state,error FROM actions ORDER BY rowid DESC LIMIT 100").fetchall()
+        issue_rows=c.execute("SELECT kind,subject,detail,state FROM accounting_issues ORDER BY state,last_seen DESC LIMIT 100").fetchall() if c.execute("SELECT 1 FROM sqlite_master WHERE type=\'table\' AND name=\'accounting_issues\'").fetchone() else []
         provider_issues=c.execute("SELECT id,reason FROM provider_payouts WHERE status=\'review\' ORDER BY id LIMIT 100").fetchall() if c.execute("SELECT 1 FROM sqlite_master WHERE type=\'table\' AND name=\'provider_payouts\'").fetchone() else []
         verified=c.execute("SELECT COUNT(*) FROM actions WHERE state=\'verified\'").fetchone()[0]
-        return render_template_string(PAGE,provider_issues=provider_issues,actions=actions,verified=verified,balances=balances,exceptions=exceptions,matched=matched,unmatched=unmatched,bank=bank,csrf=csrf,count=c.execute("SELECT COUNT(*) FROM events").fetchone()[0])
+        return render_template_string(PAGE,issue_rows=issue_rows,provider_issues=provider_issues,actions=actions,verified=verified,balances=balances,exceptions=exceptions,matched=matched,unmatched=unmatched,bank=bank,csrf=csrf,count=c.execute("SELECT COUNT(*) FROM events").fetchone()[0])
     finally: c.close()
-PAGE="""<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Countarc</title><style>body{font:16px system-ui;background:#f4f7f8;color:#142b40;max-width:960px;margin:40px auto;padding:20px}section{background:white;padding:24px;margin:16px 0;border-radius:16px}h1{font-size:42px;letter-spacing:-2px}button{background:#142b40;color:white;padding:12px;border:0;border-radius:8px}td{padding:8px 20px}input,select{margin:8px}</style><h1>countarc.</h1><p>The Autonomous Accountant · Pilot / shadow ledger</p><section><h2>Import records</h2><form method=post enctype=multipart/form-data><input type=hidden name=csrf value="{{csrf}}"><select name=source><option>shopify</option><option>bank</option><option>wave</option></select><input type=file name=file accept=.csv required><button>Import and reconcile</button></form><small>Normalized CSV: id,date,kind,amount,tax,ref. No live integrations.</small></section><section><h2>Accounting overview</h2><p>{{count}} imported records · {{matched|length}} candidate payout matches · {{verified}} verified settlements</p><table>{% for b in balances %}<tr><td>{{b.account}}</td><td>{{'%.2f'|format(b.total/100)}}</td></tr>{% endfor %}</table><small>Debit positive, credit negative. CAD. Partial ledger, not financial statements. Payouts remain in transit until the autonomous worker verifies a bank deposit. Existing pre-upgrade ledgers need review before use.</small></section><section><h2>Accountant work</h2>{% for a in actions %}<p>{{a.id[:12]}} · {{a.state}}{% if a.error %} · {{a.error}}{% endif %}</p>{% else %}<p>No discovered actions yet.</p>{% endfor %}</section><section><h2>Needs attention</h2>{% for issue in provider_issues %}<p>Shopify payout {{issue.id}}: {{issue.reason}}</p>{% endfor %}{% for e in exceptions %}<p>{{e.source}} / {{e.id}}: {{e.reason}}</p>{% endfor %}{% for i in unmatched %}<p>Unmatched payout: {{i}}</p>{% endfor %}{% for i in bank %}<p>Unmatched bank deposit: {{i}}</p>{% endfor %}</section>"""
+PAGE="""<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Countarc</title><style>body{font:16px system-ui;background:#f4f7f8;color:#142b40;max-width:960px;margin:40px auto;padding:20px}section{background:white;padding:24px;margin:16px 0;border-radius:16px}h1{font-size:42px;letter-spacing:-2px}button{background:#142b40;color:white;padding:12px;border:0;border-radius:8px}td{padding:8px 20px}input,select{margin:8px}</style><h1>countarc.</h1><p>The Autonomous Accountant · Pilot / shadow ledger</p><section><h2>Import records</h2><form method=post enctype=multipart/form-data><input type=hidden name=csrf value="{{csrf}}"><select name=source><option>shopify</option><option>bank</option><option>wave</option></select><input type=file name=file accept=.csv,.ofx required><button>Import and reconcile</button></form><small>Normalized CSV: id,date,kind,amount,tax,ref. Bank OFX supported after cutover configuration.</small></section><section><h2>Accounting overview</h2><p>{{count}} imported records · {{matched|length}} candidate payout matches · {{verified}} verified settlements</p><table>{% for b in balances %}<tr><td>{{b.account}}</td><td>{{'%.2f'|format(b.total/100)}}</td></tr>{% endfor %}</table><small>Debit positive, credit negative. CAD. Partial ledger, not financial statements. Payouts remain in transit until the autonomous worker verifies a bank deposit. Existing pre-upgrade ledgers need review before use.</small></section><section><h2>Accountant work</h2>{% for a in actions %}<p>{{a.id[:12]}} · {{a.state}}{% if a.error %} · {{a.error}}{% endif %}</p>{% else %}<p>No discovered actions yet.</p>{% endfor %}</section><section><h2>Persistent discrepancies</h2>{% for issue in issue_rows %}<p>{{issue.state}} · {{issue.kind}} · {{issue.subject}} · {{issue.detail}}</p>{% else %}<p>No registered discrepancies yet.</p>{% endfor %}</section><section><h2>Needs attention</h2>{% for issue in provider_issues %}<p>Shopify payout {{issue.id}}: {{issue.reason}}</p>{% endfor %}{% for e in exceptions %}<p>{{e.source}} / {{e.id}}: {{e.reason}}</p>{% endfor %}{% for i in unmatched %}<p>Unmatched payout: {{i}}</p>{% endfor %}{% for i in bank %}<p>Unmatched bank deposit: {{i}}</p>{% endfor %}</section>"""
 if __name__=="__main__": app.run(host="127.0.0.1",port=8080)

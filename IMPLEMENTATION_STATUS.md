@@ -5,7 +5,8 @@ Baseline: ccb43bf1769e8488483bf1c4397241d7bae20391. Entire tracked tree inspecte
 - [x] Local evidence-gated payout settlement, atomic receipt and journal, restart idempotency, stale receipt verification, 12-month limited synthetic settlement fixture.
 - [x] First integrated regression suite, 14/14 passed (run 46302554006).
 - [x] Action authorization/history and integrated annual inbox cycle, 15/15 passed (run 46302705137). Ten verified settlements, two unreconciled; no duplicate bank entries.
-- [ ] Shopify payout sync implementation and simulated transport tests awaiting CI. No live provider credentials used.
+- [x] Shopify payout sync and simulated transport tests: 20/20 passed (run 46302885824).
+- [ ] Native bank OFX and persistent discrepancy discovery awaiting CI. No live provider credentials used.
 - [ ] Live provider validation.
 - [ ] Existing shadow ledger migration: old payout rows used Bank directly. Do not reuse legacy ledger as verified; preserve it, rebuild from reviewed source exports in a fresh database. No silent rewrite.
 - [ ] AI tool-selection, durable accounting memory, bank and Wave live connections, complete accounting and statements, tenant isolation, live write authorization, 90% pilot measurement, production deployment.

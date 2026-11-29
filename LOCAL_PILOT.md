@@ -3,3 +3,6 @@ Run the web app as described in README. Set COUNTARC_INBOX to a private director
 
 ## Optional read-only Shopify payout sync
 Set COUNTARC_SHOPIFY_PAYOUT_SYNC=yes, SHOPIFY_SHOP, SHOPIFY_API_VERSION (2026-10 schema verified in docs), SHOPIFY_ACCESS_TOKEN, COUNTARC_SHOPIFY_PAYOUT_FROM (ISO date), COUNTARC_TIMEZONE (e.g. America/Toronto). Use a fresh reviewed shadow ledger; do not overlap CSV payout imports after cutover. Run python autonomous.py. API scope and payout-view access required. Bank evidence must include the exact trace ID; otherwise reconciliation remains outstanding. Full bounded rescan, not incremental. No live verification yet; no external writes.
+
+## Bank OFX
+Set COUNTARC_BANK_OFX_FROM to an ISO cutover date. Import a single CAD bank-account OFX statement using the web form (bank source) or put it in the bank inbox. Both bounded SGML and XML statement variants are supported. IDs derive from bank/account identity and FITID; CSV overlaps, changed transactions and different bank accounts are rejected. Withdrawals require review, not guessed expenses; exact provider trace references only. Credit cards, other currencies, corrections, and multiple accounts are not supported in this local pilot.
