@@ -1,9 +1,12 @@
 # Countarc — engineering completion handoff
 
 ## Mission and authority
-Build an autonomous accounting employee operating customers' existing financial systems. Deliver completed accounting work, not a chatbot, dashboard, recommendation engine or a collection of disconnected automations. Maintain the original product scope. Continue from main; audit existing code, retain functional components, implement missing capabilities, run real tests, fix defects and commit verified work. Do not stop at a plan, redesign or a demo. Routine engineering decisions do not require founder approval. Never commit secrets, customer data, authenticated browser profiles or private audit results. This is a public repository. No paid infrastructure or production financial mutation without explicit owner authorization. Do not move funds or file tax returns autonomously.
+Build an autonomous accounting employee operating customers' existing financial systems. Deliver completed accounting work, not a chatbot, dashboard, recommendation engine or a collection of disconnected automations. Maintain the original product scope. Continue from main; audit existing code, retain functional components, implement and integrate the missing capabilities first, then exercise the complete workflow, fix defects and verify the product before release. Do not stop at a plan, redesign or a demo. Routine engineering decisions do not require founder approval. Never commit secrets, customer data, authenticated browser profiles or private audit results. This is a public repository. No paid infrastructure or production financial mutation without explicit owner authorization. Do not move funds or file tax returns autonomously.
 
-## Verified starting point (2026-11-29)
+## Development priority — build first, validate the complete product
+The founder has explicitly asked to defer extensive new test suites, checklists, acceptance dashboards and repeated component-level verification cycles until the integrated accountant is operational. Keep existing regression tests and essential accounting/security safeguards. Use lightweight checks when needed to unblock implementation; do not spend development sessions adding tests or reporting test counts instead of delivering missing functionality. Develop in substantial integrated increments. Exercise the complete workflow using authorized real business evidence, then fix failures and complete the release validation. Never enable unverified production writes or claim untested functionality works.
+
+## Historical verification record (2026-11-29)
 - Main at c424cf5960df07ed850de5e58cf2344b365917cd before this documentation commit. PRs 1–4 merged.
 - [CI 46316555112](https://github.com/ownerboundhq/Countarc/actions/runs/46316555112): 88 tests passed, no skipped browser tests; compilation, Docker build, Compose configuration and both HTTP smoke tests succeeded.
 - Chromium retrieved a CSV from a synthetic local accounting report page, verified its displayed identity and imported it; wrong-company test passed. NOT a live Wave test.
@@ -12,7 +15,7 @@ Build an autonomous accounting employee operating customers' existing financial 
 - A separate private workbook audit was run outside the repository on historical pilot records. It is not integrated into Countarc and is not a live test. Obtain original authorized exports privately; do not reconstruct missing journal IDs or put private data into public CI.
 
 ## Start here
-1. Read README.md, AUTONOMY_ACCEPTANCE.md, SECURITY.md, CUSTOMER_CONNECTIVITY.md, IMPLEMENTATION_STATUS.md. Inspect entire tree and test suite. Confirm actual branch SHA and rerun tests, including actual Chromium.
+1. Read README.md, AUTONOMY_ACCEPTANCE.md, SECURITY.md, CUSTOMER_CONNECTIVITY.md, IMPLEMENTATION_STATUS.md. Inspect entire tree and test suite. Confirm actual branch SHA and existing capabilities; do not make a full regression run a prerequisite to beginning implementation.
 2. Run `docker compose up --build demo` (localhost:8081); `docker compose --profile local up --build accountant` (localhost:8082). The latter persists local source evidence. Connected customer pilot uses `python launch_pilot.py` with registered provider apps and private credentials.
 3. Prioritize the first live end-to-end Shopify/Wave business, not additional dashboard features or a new repository. Obtain owner-approved read credentials or original exports in a private workspace. Test source parsers and actual read requests; record what is supported, stale, missing or rejected. Browser fallback requires provider permission, owner-authenticated session, source identity and independent read-back; don't bypass MFA, CAPTCHA or provider restrictions.
 
@@ -33,11 +36,11 @@ G. Commercial experience: onboarding should collect minimum information, connect
 - File accountant uses date/amount candidate matches and Shopify order-date cohorts; neither proves bank reconciliation or period revenue/refund/tax recognition. Current local close workpapers do not verify completeness.
 - Data retention, encryption, cross-process recovery, backup restoration, production database and cost ceilings are unfinished. Audit source code for other defects; this list is not exhaustive.
 
-## Completion gates
+## Final release validation (after integrated implementation)
 - Independently checked 12-month synthetic test covering sales/refunds/tax/discounts, processor fees/payouts, expenses, transfers, invoices/bills, inventory/COGS, adjustments, duplicates, missing/stale data, interrupted writes and restarts. Include exact expected amounts computed separately, not by the implementation under test.
 - Authorized real pilot: at least one complete month of routine accounting in existing systems, independently verified to the cent. Minimum release threshold 90% of eligible routine tasks completed without manual intervention; product target 95%+. Define denominator before testing, disclose excluded work and report both coverage and autonomy. Zero duplicate/unauthorized/unbalanced postings. Every action auditable; every discrepancy explained or open. No false completion.
 - Real model tool execution and real provider reads/writes in authorized test environment verified, then explicitly approved pilot policy. Production launch requires documented evidence and security gates, not test count alone.
 - Record exact commits, actual test logs, known defects, remaining manual steps and required access. Distinguish unit, mocked, synthetic-browser, integration and live tests. No claiming success without evidence.
 
 ## Handoff operating rule
-Make substantial integrated progress in each work session, not repeated status reports or another plan. If blocked by access, finish all independent engineering and tests, then identify precisely the missing credential, approval or evidence and why. Never request routine approvals; never use synthetic results as live proof. Update implementation status when verified. The goal is an accountant that does the work, not a perpetual prototype.
+Make substantial integrated progress in each work session, not repeated status reports, test-count updates or another plan. If blocked by access, finish all independent engineering and tests, then identify precisely the missing credential, approval or evidence and why. Never request routine approvals; never use synthetic results as live proof. Update implementation status when verified. The goal is an accountant that does the work, not a perpetual prototype.
