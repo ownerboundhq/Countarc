@@ -20,7 +20,9 @@ def execute(c,key,adapter,policy):
     try:
         found=adapter.lookup(key,body)
         if found is None:
-            if state!="pending": return "needs_review"
+            if state!="pending":
+                with c: c.execute("UPDATE actions SET state='needs_review',error='Outcome unknown' WHERE id=?",(key,))
+                return "needs_review"
             with c:
                 changed=c.execute("UPDATE actions SET state='executing' WHERE id=? AND state='pending'",(key,)).rowcount
             if changed!=1: return "busy"
