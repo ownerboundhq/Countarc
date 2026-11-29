@@ -1,4 +1,9 @@
 # Countarc
+
+## Public website
+
+Open [index.html](index.html) in a browser for the marketing homepage. To serve it locally, run `python -m http.server 8080` from a directory containing only index.html (do not expose the repository or data files). The responsive, image-led homepage is separate from the financial application. Beta links point to the existing local workspace and install instructions. No hosted sign-in or public deployment is configured. Photos are remotely loaded from Pexels; credits are in the footer.
+
 Autonomous accounting employee — private connected-customer pilot.
 
 ## Use your own records locally without API credentials
