@@ -19,6 +19,8 @@ def cycle(planner=None):
     tick()
     c=db()
     try:
+        from onboarding import allow_shadow
+        if not allow_shadow(c): return {"paused":True}
         adapter=ShadowAdapter(c); init(c)
         # Revalidate previously completed work; flag stale evidence.
         with c:

@@ -9,6 +9,8 @@ def run():
     ROOT.mkdir(parents=True,exist_ok=True)
     c=db()
     try:
+        from onboarding import allow_reads
+        if not allow_reads(c): return ([],[],[])
         c.execute("CREATE TABLE IF NOT EXISTS import_runs (digest TEXT,source TEXT,status TEXT,detail TEXT,at TEXT,PRIMARY KEY(digest,source))")
         c.commit()
         for source in ("shopify","wave","bank"):

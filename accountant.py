@@ -9,6 +9,8 @@ from reports import monthly
 def tick():
     c=db()
     try:
+        from onboarding import allow_reads,allow_shopify,allow_accounting_provider
+        if not allow_reads(c): return
         c.execute("CREATE TABLE IF NOT EXISTS accountant_tasks (key TEXT PRIMARY KEY,status TEXT,attempts INTEGER,next_at REAL,detail TEXT)")
         c.commit()
         def task(key,fn,interval):
@@ -24,12 +26,12 @@ def tick():
             except Exception as e:
                 with c: c.execute("UPDATE accountant_tasks SET status='failed',next_at=?,detail=? WHERE key=?",(now+min(3600,60*2**min(attempts,6)),type(e).__name__,key))
         task("inbox",import_inbox,60)
-        if os.getenv("SHOPIFY_ACCESS_TOKEN"):
+        if os.getenv("SHOPIFY_ACCESS_TOKEN") and allow_shopify(c):
             task("shopify_snapshot",lambda:snapshot(c),900)
             if os.getenv("COUNTARC_SHOPIFY_PAYOUT_SYNC")=="yes":
                 from shopify_payouts import sync
                 task("shopify_payouts",lambda:sync(c),900)
-        if os.getenv("COUNTARC_ACCOUNTING_PROVIDER"):
+        if os.getenv("COUNTARC_ACCOUNTING_PROVIDER") and allow_accounting_provider(c):
             from accounting_providers import sync as sync_accounting
             task("accounting_evidence",lambda:sync_accounting(c),900)
         task("reconciliation",lambda:reconcile(c),300)
