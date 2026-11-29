@@ -24,3 +24,7 @@ The pilot is not production ready. It supports read-only QBO/Xero/Wave, Shopify 
 
 ## Verification
 `python -m unittest discover -v` runs the suite. See IMPLEMENTATION_STATUS.md for actual CI evidence and limitations. See SECURITY.md before any customer deployment.
+
+## Browser-assisted Wave report retrieval (local Linux/macOS/WSL)
+
+Install requirements-agent.txt and run `python -m playwright install chromium`. Use the same `COUNTARC_FILE_DATA` directory as `local_files.py`. Activate the local accountant. Create a private JSON file (mode 0600) with keys `url` (exact HTTPS Wave report URL), `company`, `report`, `period` (exact visible report labels), and `signed` (false unless debit-positive signed amounts have been confirmed). Configure a full-history report and verify its company, accrual basis, CAD, and filters; this importer replaces the active Wave snapshot. Run `python browser_reports.py login --plan /path/to/private.json` to sign in yourself, then `python browser_reports.py once --plan /path/to/private.json` or `watch` to retrieve daily while running. Use `reset` after resolving an attention state. Browser profile contains authenticated cookies; keep it on a private encrypted disk. This is a controlled read-only export adapter, not a live-validated Wave integration or general computer-use agent. Wave layouts not recognized by the existing importer are rejected. No API charges, no posting. Do not run the login and worker concurrently. Provider terms and authorization must permit automated access.
