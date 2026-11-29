@@ -15,22 +15,22 @@ class ShadowAdapter:
     def verify(self,key,body,receipt): return settlement.verify(self.c,key,body,receipt)
 def permitted(c,body):
     return settlement.eligible(c,body)
-def cycle():
+def cycle(planner=None):
     tick()
     c=db()
     try:
         adapter=ShadowAdapter(c); init(c)
-        for payout,deposit in reconcile(c)[0]:
-            enqueue(c,dict(kind="shadow_reconcile",payout=payout,deposit=deposit))
-        for row in c.execute("SELECT id FROM actions WHERE state IN ('pending','blocked','executing','verifying')").fetchall():
-            execute(c,row[0],adapter,lambda body:permitted(c,body))
         # Revalidate previously completed work; flag stale evidence.
         with c:
             for row in c.execute("SELECT id,body FROM actions WHERE state='verified'").fetchall():
                 if not adapter.verify(row[0],json.loads(row[1]),adapter.lookup(row[0],json.loads(row[1]))):
                     transition(c,row[0],'verified','needs_review','Evidence changed')
+        # Existing interrupted actions are discovered from their evidence by the agent.
+        from agent_core import run
+        result=run(c,adapter,planner)
         from issues import discover
         discover(c)
+        return result
     finally: c.close()
 if __name__=="__main__":
     while True:

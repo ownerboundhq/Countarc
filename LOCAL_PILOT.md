@@ -6,3 +6,6 @@ Set COUNTARC_SHOPIFY_PAYOUT_SYNC=yes, SHOPIFY_SHOP, SHOPIFY_API_VERSION (2026-10
 
 ## Bank OFX
 Set COUNTARC_BANK_OFX_FROM to an ISO cutover date. Import a single CAD bank-account OFX statement using the web form (bank source) or put it in the bank inbox. Both bounded SGML and XML statement variants are supported. IDs derive from bank/account identity and FITID; CSV overlaps, changed transactions and different bank accounts are rejected. Withdrawals require review, not guessed expenses; exact provider trace references only. Credit cards, other currencies, corrections, and multiple accounts are not supported in this local pilot.
+
+## Objective agent
+Run python autonomous.py (or python agent_core.py; same worker). Default COUNTARC_AGENT_MODE=local uses deterministic policy. For actual Gemini reasoning set COUNTARC_AGENT_MODE=gemini, COUNTARC_AI_CONSENT=yes, GEMINI_API_KEY, GEMINI_MODEL and COUNTARC_AI_DAILY_CALLS (1–1000; actual billed usage depends on provider). Each decision receives only flags and prior bounded objective outcomes. No credentials or raw source evidence are sent to Gemini. Failed or invalid calls are retained, never silently replaced with a successful AI claim. No live external writes. Local pilot only.

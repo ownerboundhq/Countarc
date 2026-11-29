@@ -18,3 +18,6 @@ Shopify payout fields and permissions: https://shopify.dev/docs/api/admin-graphq
 
 ## Verification boundary
 Last functional commit: fcffc40c5a60da8e833ef741f107d3b55b4ab3c1. Four implementation commits; 24 tests passed, zero failed in the final functional GitHub Actions run. The synthetic annual scenario verified 10 of 12 payouts; the other two are exceptions, not completed work. This is not a measured live-business autonomy rate. No external accounting write, tax filing, money movement, paid infrastructure, live provider credential, or live Gemini call occurred. This is a single-business local shadow-ledger pilot, not production-ready. Keep the original ledger preserved and review legacy postings before adopting the new settlement scheme.
+
+## Agent-first objective loop
+Implemented persistent evidence-fingerprinted objectives, automatic escalation/reopening, objective decision memory used on subsequent reasoning, explicit native Gemini tool selection behind deterministic controls, retry budget and durable AI daily call cap. Local policy mode is deterministic, not AI. Tests pending. Live Gemini remains unverified. No external writes.
