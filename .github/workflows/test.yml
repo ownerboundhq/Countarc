@@ -14,3 +14,5 @@ jobs:
       - run: pip install -r requirements-agent.txt
       - run: python -m compileall -q .
       - run: python -m unittest discover -v
+      - run: docker build -t countarc-demo .
+      - run: docker compose config -q
