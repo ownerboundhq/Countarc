@@ -3,37 +3,38 @@ No external financial writes. Local policy authorizes exact evidence matches onl
 import time,json,os
 from app import db,reconcile
 from accountant import tick
-from execution import enqueue,execute,init
+from execution import enqueue,execute,init,transition
+import settlement
 class ShadowAdapter:
     def __init__(self,c):
         self.c=c
-        c.execute("CREATE TABLE IF NOT EXISTS verified_matches(action_id TEXT PRIMARY KEY,payout TEXT UNIQUE,deposit TEXT UNIQUE)")
+        settlement.init(c)
         c.commit()
-    def lookup(self,key,body):
-        row=self.c.execute("SELECT payout,deposit FROM verified_matches WHERE action_id=?",(key,)).fetchone()
-        return dict(payout=row[0],deposit=row[1]) if row else None
-    def apply(self,key,body):
-        if not permitted(self.c,body): raise ValueError("Evidence changed")
-        with self.c: self.c.execute("INSERT INTO verified_matches VALUES(?,?,?)",(key,body["payout"],body["deposit"]))
-        return self.lookup(key,body)
-    def verify(self,key,body,receipt):
-        return receipt==self.lookup(key,body)==dict(payout=body["payout"],deposit=body["deposit"]) and permitted(self.c,body)
+    def lookup(self,key,body): return settlement.lookup(self.c,key,body)
+    def apply(self,key,body): return settlement.apply_match(self.c,key,body)
+    def verify(self,key,body,receipt): return settlement.verify(self.c,key,body,receipt)
 def permitted(c,body):
-    return body.get("kind")=="shadow_reconcile" and (body.get("payout"),body.get("deposit")) in reconcile(c)[0]
-def cycle():
+    return settlement.eligible(c,body)
+def cycle(planner=None):
     tick()
     c=db()
     try:
+        from onboarding import allow_shadow
+        if not allow_shadow(c): return {"paused":True}
         adapter=ShadowAdapter(c); init(c)
-        for payout,deposit in reconcile(c)[0]:
-            enqueue(c,dict(kind="shadow_reconcile",payout=payout,deposit=deposit))
-        for row in c.execute("SELECT id FROM actions WHERE state IN ('pending','executing','verifying')").fetchall():
-            execute(c,row[0],adapter,lambda body:permitted(c,body))
         # Revalidate previously completed work; flag stale evidence.
         with c:
             for row in c.execute("SELECT id,body FROM actions WHERE state='verified'").fetchall():
-                if not permitted(c,json.loads(row[1])):
-                    c.execute("UPDATE actions SET state='needs_review',error='Evidence changed' WHERE id=?",(row[0],))
+                if not adapter.verify(row[0],json.loads(row[1]),adapter.lookup(row[0],json.loads(row[1]))):
+                    transition(c,row[0],'verified','needs_review','Evidence changed')
+        # Existing interrupted actions are discovered from their evidence by the agent.
+        from agent_core import run
+        result=run(c,adapter,planner)
+        from issues import discover
+        discover(c)
+        from initial_assessment import run as assess
+        assess(c)
+        return result
     finally: c.close()
 if __name__=="__main__":
     while True:
