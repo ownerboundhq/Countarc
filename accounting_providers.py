@@ -46,7 +46,8 @@ class QuickBooks:
             if len(rows)<100: return
         raise RuntimeError("QuickBooks pagination limit")
     def accounts(self):
-        for r in self.rows("Account"): yield account(r["Id"],r["Name"])
+        for r in self.rows("Account"):
+            yield dict(account(r["Id"],r["Name"]),account_type=r.get("AccountType"),currency=r.get("CurrencyRef",{}).get("value"),active=r.get("Active"))
     def invoices(self):
         for r in self.rows("Invoice"):
             yield invoice(r["Id"],r.get("CurrencyRef",{}).get("value"),r.get("DueDate"),r["Balance"],None)

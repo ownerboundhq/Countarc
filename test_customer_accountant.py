@@ -68,3 +68,39 @@ class CustomerAccountantTests(unittest.TestCase):
             self.assertEqual(ca.overview(c)["aging"],{})
             ca.run(c,as_of=date(2026,1,1))
             self.assertEqual(ca.overview(c)["counts"]["inactive"],5)
+
+    def test_cross_system_payment_link_and_ambiguity(self):
+        self.seed(self.a)
+        with cc.tenant(self.a) as c:
+            with c:
+                c.execute("UPDATE accounting_evidence SET body=? WHERE id='cash'",(json.dumps(dict(id="cash",name="Bank",account_type="Bank",currency="CAD",active=True)),))
+                c.execute("INSERT INTO bank_accounts VALUES('bank',?)",(json.dumps(dict(id="bank",type="depository",currency="CAD",mask="1234")),))
+                p=dict(Id="P",TxnDate="2025-12-01",TotalAmt="150.25",CurrencyRef={"value":"CAD"},DepositToAccountRef={"value":"cash"},PaymentRefNum="TRACE-123")
+                c.execute("INSERT INTO history_records VALUES('quickbooks','Payment','P',?)",(json.dumps(p),))
+                tx=json.loads(c.execute("SELECT body FROM bank_transactions WHERE id='B1'").fetchone()[0]);tx["reference"]="TRACE-123"
+                c.execute("UPDATE bank_transactions SET body=? WHERE id='B1'",(json.dumps(tx),))
+            ca.run(c,as_of=date(2026,1,1))
+            self.assertEqual(ca.overview(c)["links"],0)
+            self.assertEqual(c.execute("SELECT detail FROM customer_objectives WHERE kind='payment'").fetchone()[0],"bank_account_mapping_required")
+            ca.map_account(c,"bank","cash")
+            ca.run(c,as_of=date(2026,1,1))
+            self.assertEqual(ca.overview(c)["links"],1)
+            self.assertEqual(ca.overview(c)["linked"],{"CAD":15025})
+            with c:
+                tx["id"]="B4";c.execute("INSERT INTO bank_transactions VALUES('B4',?,1)",(json.dumps(tx),))
+            ca.run(c,as_of=date(2026,1,1))
+            self.assertEqual(ca.overview(c)["links"],0)
+            self.assertEqual(c.execute("SELECT detail FROM customer_objectives WHERE kind='payment'").fetchone()[0],"ambiguous_bank_reference")
+            with c: c.execute("UPDATE bank_transactions SET present=0 WHERE id='B4'")
+            ca.run(c,as_of=date(2026,1,1))
+            self.assertEqual(ca.overview(c)["links"],1)
+            with c: c.execute("UPDATE bank_transactions SET present=0 WHERE id='B1'")
+            ca.run(c,as_of=date(2026,1,1))
+            self.assertEqual(ca.overview(c)["links"],0)
+    def test_wrong_currency_mapping_rejected(self):
+        self.seed(self.a)
+        with cc.tenant(self.a) as c:
+            with c:
+                c.execute("UPDATE accounting_evidence SET body=? WHERE id='cash'",(json.dumps(dict(id="cash",name="Bank",account_type="Bank",currency="CAD",active=True)),))
+                c.execute("INSERT INTO bank_accounts VALUES('bank',?)",(json.dumps(dict(id="bank",type="depository",currency="USD")),))
+            with self.assertRaises(ValueError): ca.map_account(c,"bank","cash")

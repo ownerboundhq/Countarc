@@ -43,6 +43,8 @@ def tenant(owner):
     c.executescript("""CREATE TABLE IF NOT EXISTS connections(provider TEXT PRIMARY KEY,company TEXT,secret BLOB NOT NULL,expires REAL NOT NULL,state TEXT NOT NULL,next_at REAL NOT NULL,detail TEXT,cursor TEXT);
     CREATE TABLE IF NOT EXISTS pending_companies(provider TEXT PRIMARY KEY,secret BLOB NOT NULL,expires REAL NOT NULL,choices TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS bank_transactions(id TEXT PRIMARY KEY,body TEXT NOT NULL,present INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS bank_accounts(id TEXT PRIMARY KEY,body TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS account_mappings(bank_id TEXT PRIMARY KEY,ledger_id TEXT NOT NULL UNIQUE,updated REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS history_records(provider TEXT,kind TEXT,id TEXT,body TEXT,PRIMARY KEY(provider,kind,id));
     CREATE TABLE IF NOT EXISTS customer_settings(singleton INTEGER PRIMARY KEY CHECK(singleton=1),start_date TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS connection_audit(id INTEGER PRIMARY KEY,provider TEXT,action TEXT,at REAL);
@@ -193,16 +195,18 @@ def link_exchange(owner,public_token,browser):
         save_connection(c,"plaid",data["item_id"],{"access_token":data["access_token"]},0)
 def sync_bank(c,row):
     token=unseal(row["secret"])["access_token"]
-    cursor=row["cursor"] or "";changes={};status=None
+    cursor=row["cursor"] or "";changes={};status=None;accounts={}
     for _ in range(200):
         payload={"access_token":token,"cursor":cursor,"count":500}
         data=plaid("/transactions/sync",payload)
+        for account in data.get("accounts",[]):
+            accounts[account["account_id"]]=dict(id=account["account_id"],name=account.get("name"),mask=account.get("mask"),type=account.get("type"),currency=(account.get("balances") or {}).get("iso_currency_code"))
         for tx in data["added"]+data["modified"]:
             # Positive Plaid amount is outflow; retain signed decimal and source currency.
             amount=Decimal(str(tx["amount"]))
             if not amount.is_finite(): raise ValueError("Invalid bank amount")
             day=date.fromisoformat(tx["date"]).isoformat()
-            changes[tx["transaction_id"]]=(json.dumps(dict(id=tx["transaction_id"],account_id=tx["account_id"],date=day,amount=str(amount),currency=tx.get("iso_currency_code"),pending=tx["pending"],name=tx.get("name","")),sort_keys=True),1)
+            changes[tx["transaction_id"]]=(json.dumps(dict(id=tx["transaction_id"],account_id=tx["account_id"],date=day,amount=str(amount),currency=tx.get("iso_currency_code"),pending=tx["pending"],name=tx.get("name",""),reference=(tx.get("payment_meta") or {}).get("reference_number")),sort_keys=True),1)
         for tx in data["removed"]: changes[tx["transaction_id"]]=(None,0)
         next_cursor=data["next_cursor"];status=data.get("transactions_update_status")
         if data["has_more"] and next_cursor==cursor: raise ValueError("Nonadvancing bank cursor")
@@ -210,6 +214,7 @@ def sync_bank(c,row):
         if not data["has_more"]: break
     else: raise RuntimeError("Bank pagination limit")
     with c:
+        for id,body in accounts.items(): c.execute("INSERT OR REPLACE INTO bank_accounts VALUES(?,?)",(id,json.dumps(body,sort_keys=True)))
         for id,(body,present) in changes.items():
             if present: c.execute("INSERT OR REPLACE INTO bank_transactions VALUES(?,?,1)",(id,body))
             else: c.execute("UPDATE bank_transactions SET present=0 WHERE id=?",(id,))
