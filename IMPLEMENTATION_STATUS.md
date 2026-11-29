@@ -29,3 +29,6 @@ Added registry and normalized read-only account/invoice evidence contract for Wa
 
 ## Guided onboarding
 Local /onboarding profile, provider-neutral selection, real evidence checklist, separate read/shadow consent, activation and pause. No customer API keys collected. Existing pilot without profile remains backward compatible. Production OAuth, secure customer registration, live bank connection, tax policy application, and comprehensive launch acceptance remain outstanding. GitHub Actions run 46305553754: 41 tests passed, zero failures, including five onboarding tests for save/resume, auth and CSRF, invalid and unsupported configuration, activation/pause, and consent revocation. Functional commit f3aff107c63dbe4638fb00f5e16f6b5b23b8fbd2. No real customer data, live provider calls or paid deployment.
+
+## Initial customer assessment
+Activation now persists a queued assessment and redirects to /assessment. Worker creates evidence-derived snapshot after objective processing; failure is recorded and retried, pause/revocation respected; full opening balances and historical coverage explicitly unverified. Tests pending. No live data or paid deployment.

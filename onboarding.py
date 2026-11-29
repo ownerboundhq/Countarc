@@ -91,9 +91,12 @@ def readiness(c,p=None):
 def activate(c):
     p=profile(c)
     if not p or not all(x["ok"] for x in readiness(c,p)): raise ValueError("Complete the setup checks before starting the local pilot.")
+    if p["active"]: return
+    from initial_assessment import queue
     with c:
         c.execute("UPDATE onboarding_profile SET active=1,updated=? WHERE singleton=1",(stamp(),))
         c.execute("INSERT INTO onboarding_history(action,body,at) VALUES(?,?,?)",("activate","{}",stamp()))
+        queue(c)
 def pause(c):
     if not profile(c): return
     with c:

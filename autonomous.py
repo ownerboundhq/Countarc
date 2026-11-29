@@ -32,6 +32,8 @@ def cycle(planner=None):
         result=run(c,adapter,planner)
         from issues import discover
         discover(c)
+        from initial_assessment import run as assess
+        assess(c)
         return result
     finally: c.close()
 if __name__=="__main__":
