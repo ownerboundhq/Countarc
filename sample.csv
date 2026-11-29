@@ -1,0 +1,4 @@
+id,date,kind,amount,tax,ref
+S1,2026-11-01,sale,113.00,13.00,
+F1,2026-11-01,fee,3.00,0,
+P1,2026-11-02,payout,110.00,0,PAYOUT1
