@@ -6,6 +6,7 @@ from datetime import date,datetime,timezone
 from decimal import Decimal
 from collections import defaultdict
 import agent_core
+import bank_ledger
 
 TOOLS={"inspect":"Inspect objective evidence and earlier outcomes.",
        "prepare":"Prepare the authorized local accounting artifact.",
@@ -22,6 +23,8 @@ def init(c):
     CREATE TABLE IF NOT EXISTS customer_work_log(seq INTEGER PRIMARY KEY,objective_id TEXT,revision TEXT,tool TEXT,result TEXT,at TEXT);
     CREATE TABLE IF NOT EXISTS agent_budget(day TEXT PRIMARY KEY,calls INTEGER);
     CREATE TABLE IF NOT EXISTS customer_agent_runs(id INTEGER PRIMARY KEY,at TEXT,state TEXT,detail TEXT);""")
+    bank_ledger.init(c)
+    c.commit()
 def configure(c,active,ai=False):
     init(c)
     with c:
@@ -51,7 +54,7 @@ def map_account(c,bank_id,ledger_id):
     if not fresh(c,"quickbooks") or not fresh(c,"plaid") or not b or not a or b["currency"]!=a["currency"]: raise ValueError("Select matching active bank accounts and currency")
     with c:
         c.execute("INSERT INTO account_mappings VALUES(?,?,?) ON CONFLICT(bank_id) DO UPDATE SET ledger_id=excluded.ledger_id,updated=excluded.updated",(bank_id,ledger_id,time.time()))
-        c.execute("UPDATE customer_objectives SET state='inactive',detail='Account mapping changed' WHERE kind='payment'") if exists(c,"customer_objectives") else None
+        c.execute("UPDATE customer_objectives SET state='inactive',detail='Account mapping changed' WHERE kind IN ('payment','bank_journal')") if exists(c,"customer_objectives") else None
 def payment_result(e):
     p=e["payment"]
     ref=p.get("PaymentRefNum")
@@ -72,6 +75,7 @@ def payment_result(e):
 def outcome(kind,evidence):
     """Deterministic calculation. Exceptions are explicit, never imputed amounts."""
     try:
+        if kind=="bank_journal": return bank_ledger.result(evidence)
         if kind=="payment": return payment_result(evidence)
         if kind=="invoice":
             x=evidence["invoice"]; day=date.fromisoformat(evidence["as_of"])
@@ -142,6 +146,8 @@ def discover(c,as_of):
             lid=p.get("DepositToAccountRef",{}).get("value");ref=p.get("PaymentRefNum");m=mappings.get(lid)
             candidates=by_ref.get((m["bank_id"],ref),[]) if m and ref else []
             goals[("reconciliation","payment",id)]=dict(payment=p,mapped=m,payment_reference_count=refs[(lid,ref)],candidates=sorted(candidates,key=lambda x:x["id"]))
+    if provider and provider[0]=="quickbooks" and fresh(c,"quickbooks") and fresh(c,"plaid"):
+        goals.update(bank_ledger.goals(c,start))
     if fresh(c,"plaid"):
         for id,body in c.execute("SELECT id,body FROM bank_transactions WHERE present=1"):
             raw=json.loads(body)
@@ -190,6 +196,7 @@ def work(c,row,planner):
                 # Independently recompute from persisted evidence, not the model or existing artifact.
                 actual=outcome(row["kind"],json.loads(c.execute("SELECT evidence FROM customer_objectives WHERE id=? AND revision=?",(key,rev)).fetchone()[0]))
                 if encode(actual)!=existing[0]: raise ValueError("Artifact verification failed")
+                if actual["type"]=="bank_journal": bank_ledger.materialize(c,key,rev,actual)
                 c.execute("UPDATE customer_artifacts SET verified=1 WHERE objective_id=? AND revision=?",(key,rev))
                 c.execute("UPDATE customer_objectives SET state='verified',detail='Local evidence verified',updated=? WHERE id=?",(stamp(),key))
                 log(c,key,rev,choice,"verified");return
@@ -211,7 +218,7 @@ def run(c,planner=None,as_of=None):
         for row in c.execute("SELECT * FROM customer_objectives WHERE state='verified'").fetchall():
             expected=outcome(row["kind"],json.loads(row["evidence"]))
             artifact=c.execute("SELECT body,verified FROM customer_artifacts WHERE objective_id=? AND revision=?",(row["id"],row["revision"])).fetchone()
-            if not artifact or not artifact[1] or artifact[0]!=encode(expected):
+            if not artifact or not artifact[1] or artifact[0]!=encode(expected) or (expected["type"]=="bank_journal" and not bank_ledger.verify(c,row["id"],row["revision"],expected)):
                 c.execute("UPDATE customer_objectives SET state='pending',detail='Artifact failed revalidation',attempts=0,next_at=0 WHERE id=?",(row["id"],))
     if planner is None:
         planner=(lambda context:agent_core.gemini(c,context,tools=TOOLS)) if p[1] else local
