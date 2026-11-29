@@ -85,7 +85,7 @@ def app_for(owner,port=8081):
     @app.after_request
     def banner(response):
         if response.mimetype=="text/html" and request.path=="/" and response.status_code==200:
-            with cc.tenant(owner) as c:
+            with cc.lock(owner),cc.tenant(owner) as c:
                 repaired=bool(c.execute("SELECT 1 FROM bank_transactions WHERE id='deposit-12' AND present=1").fetchone())
             token=session["csrf"]
             text='<section style="border:2px solid #173747"><h2>Offline product demonstration</h2><p>All records are fictional. As of January 15, 2026. No live provider or AI calls. A deterministic worker runs the real accounting calculations.</p><p>One December payout is initially missing its bank deposit. Simulate the arrival of the missing bank evidence and watch the accountant resolve the issue.</p>'
