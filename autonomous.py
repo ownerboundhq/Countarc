@@ -3,7 +3,7 @@ No external financial writes. Local policy authorizes exact evidence matches onl
 import time,json,os
 from app import db,reconcile
 from accountant import tick
-from execution import enqueue,execute,init
+from execution import enqueue,execute,init,transition
 import settlement
 class ShadowAdapter:
     def __init__(self,c):
@@ -22,13 +22,13 @@ def cycle():
         adapter=ShadowAdapter(c); init(c)
         for payout,deposit in reconcile(c)[0]:
             enqueue(c,dict(kind="shadow_reconcile",payout=payout,deposit=deposit))
-        for row in c.execute("SELECT id FROM actions WHERE state IN ('pending','executing','verifying')").fetchall():
+        for row in c.execute("SELECT id FROM actions WHERE state IN ('pending','blocked','executing','verifying')").fetchall():
             execute(c,row[0],adapter,lambda body:permitted(c,body))
         # Revalidate previously completed work; flag stale evidence.
         with c:
             for row in c.execute("SELECT id,body FROM actions WHERE state='verified'").fetchall():
                 if not adapter.verify(row[0],json.loads(row[1]),adapter.lookup(row[0],json.loads(row[1]))):
-                    c.execute("UPDATE actions SET state='needs_review',error='Evidence changed' WHERE id=?",(row[0],))
+                    transition(c,row[0],'verified','needs_review','Evidence changed')
     finally: c.close()
 if __name__=="__main__":
     while True:

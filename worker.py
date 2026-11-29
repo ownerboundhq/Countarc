@@ -14,7 +14,8 @@ def run():
         for source in ("shopify","wave","bank"):
             folder=ROOT/source; folder.mkdir(exist_ok=True)
             for path in sorted(folder.glob("*.csv")):
-                raw=path.read_bytes(); digest=hashlib.sha256(raw).hexdigest()
+                with path.open("rb") as stream: raw=stream.read(2_000_001)
+                digest=hashlib.sha256(raw).hexdigest()
                 if c.execute("SELECT 1 FROM import_runs WHERE digest=? AND source=? AND status='done'",(digest,source)).fetchone(): continue
                 try:
                     if len(raw)>2_000_000: raise ValueError("File too large")

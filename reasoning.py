@@ -2,6 +2,7 @@
 import os,json,urllib.request,re
 from controls import propose
 def suggest(c,source,event_id):
+    if os.getenv("COUNTARC_AI_CONSENT")!="yes": raise RuntimeError("Explicit AI data consent required")
     row=c.execute("SELECT e.*,x.reason FROM events e JOIN exceptions x ON e.source=x.source AND e.id=x.id WHERE e.source=? AND e.id=?",(source,event_id)).fetchone()
     if not row: raise ValueError("No exception")
     model=os.environ["GEMINI_MODEL"]
