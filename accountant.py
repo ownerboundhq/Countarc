@@ -26,6 +26,9 @@ def tick():
         task("inbox",import_inbox,60)
         if os.getenv("SHOPIFY_ACCESS_TOKEN"):
             task("shopify_snapshot",lambda:snapshot(c),900)
+            if os.getenv("COUNTARC_SHOPIFY_PAYOUT_SYNC")=="yes":
+                from shopify_payouts import sync
+                task("shopify_payouts",lambda:sync(c),900)
         if os.getenv("GEMINI_API_KEY") and os.getenv("COUNTARC_AI_CONSENT")=="yes":
             from controls import init
             with c: init(c)

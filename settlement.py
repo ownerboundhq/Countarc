@@ -6,6 +6,9 @@ def eligible(c, body):
     p, d = body['payout'], body['deposit']
     if not isinstance(p, str) or not isinstance(d, str):
         return False
+    if p.startswith('gid://shopify/ShopifyPaymentsPayout/'):
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='provider_payouts'").fetchone(): return False
+        if not c.execute("SELECT 1 FROM provider_payouts WHERE id=? AND status='accepted'",(p,)).fetchone(): return False
     row = c.execute("""SELECT p.amount,p.ref,p.date,d.date FROM events p JOIN events d
         ON p.ref=d.ref AND p.amount=d.amount WHERE p.source='shopify' AND p.id=?
         AND p.kind='payout' AND p.tax=0 AND p.amount>0 AND p.ref<>''
