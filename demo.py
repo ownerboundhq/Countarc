@@ -66,10 +66,13 @@ def seed():
 def advance(owner):
     with cc.lock(owner),cc.tenant(owner) as c:
         # Keep fixture source availability current without performing a provider sync.
-        with c: c.execute("UPDATE connections SET next_at=? WHERE state='ready'",(time.time()+86400,))
+        with c:
+            c.execute("UPDATE connections SET next_at=? WHERE state='ready'",(time.time()+86400,))
+            c.execute("UPDATE source_sync SET last_success=?",(time.time(),))
         ca.run(c,as_of=DEMO_DAY)
 def app_for(owner,port=8081):
     app=cp.create_app()
+    app.view_functions['workspace.landing']=app.view_functions['home']
     # Prevent all real provider authorization and external actions in the demo.
     allowed={"/","/bank-journal.csv","/demo/repair"}
     @app.before_request
@@ -113,4 +116,5 @@ def run(port=8081):
         try: server.serve_forever()
         finally: stop.set();thread.join(timeout=10);server.server_close()
 if __name__=="__main__": run()
+
 
