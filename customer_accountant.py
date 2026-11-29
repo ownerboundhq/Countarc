@@ -75,6 +75,9 @@ def payment_result(e):
 def outcome(kind,evidence):
     """Deterministic calculation. Exceptions are explicit, never imputed amounts."""
     try:
+        if kind=="shopify_settlement":
+            from customer_shopify import outcome as shopify_outcome
+            return shopify_outcome(evidence)
         if kind=="bank_journal": return bank_ledger.result(evidence)
         if kind=="payment": return payment_result(evidence)
         if kind=="invoice":
@@ -152,6 +155,8 @@ def discover(c,as_of):
         for id,body in c.execute("SELECT id,body FROM bank_transactions WHERE present=1"):
             raw=json.loads(body)
             if raw["date"]>=start: goals[("bookkeeping","bank",id)]=dict(transaction=raw)
+    from customer_shopify import goals as shopify_goals
+    goals.update(shopify_goals(c,start))
     return goals
 def log(c,key,rev,tool,result):
     c.execute("INSERT INTO customer_work_log(objective_id,revision,tool,result,at) VALUES(?,?,?,?,?)",(key,rev,tool,result,stamp()))

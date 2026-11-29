@@ -134,7 +134,7 @@ def save_connection(c,provider,company,data,expires):
     check_environment(c,provider)
     old=c.execute("SELECT company FROM connections WHERE provider=?",(provider,)).fetchone()
     if old and old[0]!=company: raise ValueError("Disconnecting does not permit replacing a company's historical records; use a separate reviewed workspace")
-    if provider!="plaid" and c.execute("SELECT 1 FROM connections WHERE provider NOT IN (?, 'plaid')",(provider,)).fetchone(): raise ValueError("One accounting company per pilot workspace")
+    if provider not in ("plaid","shopify") and c.execute("SELECT 1 FROM connections WHERE provider NOT IN (?, 'plaid', 'shopify')",(provider,)).fetchone(): raise ValueError("One accounting company per pilot workspace")
     with c:
         c.execute("INSERT OR IGNORE INTO provider_environment VALUES(?,?)",(provider,environment(provider)))
         if old:
@@ -258,6 +258,9 @@ def tick(owner):
             try:
                 check_environment(c,provider)
                 if provider=="plaid": detail=sync_bank(c,row)
+                elif provider=="shopify":
+                    from customer_shopify import sync
+                    detail=sync(c,row)
                 else:
                     token=refresh(c,row)
                     adapter={"quickbooks":lambda:QuickBooks(row["company"],token,os.getenv("QBO_ENVIRONMENT","sandbox")),"xero":lambda:Xero(row["company"],token),"wave":lambda:Wave(row["company"],token)}[provider]()
