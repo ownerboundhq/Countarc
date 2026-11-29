@@ -104,16 +104,17 @@ def reserve(c):
     except BaseException:
         c.rollback(); raise
 
-def gemini(c,context):
+def gemini(c,context,tools=None):
     """One explicit native function call per decision; no auto-execution."""
     from google import genai
     from google.genai import types
+    tools=TOOLS if tools is None else tools
     reserve(c)
     client=genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    declarations=[types.FunctionDeclaration(name=n,description=d) for n,d in TOOLS.items()]
+    declarations=[types.FunctionDeclaration(name=n,description=d) for n,d in tools.items()]
     result=client.models.generate_content(model=os.environ["GEMINI_MODEL"],contents="Select exactly one tool for the accounting objective. Never guess evidence. Inspect first; verify after execution; escalate uncertainty. Facts: "+json.dumps(context),config=types.GenerateContentConfig(tools=[types.Tool(function_declarations=declarations)],automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="ANY")),max_output_tokens=256))
     calls=result.function_calls or []
-    if len(calls)!=1 or calls[0].name not in TOOLS or calls[0].args: raise ValueError("Invalid model tool selection")
+    if len(calls)!=1 or calls[0].name not in tools or calls[0].args: raise ValueError("Invalid model tool selection")
     return calls[0].name
 
 def work(c,adapter,row,planner):

@@ -262,6 +262,8 @@ def tick(owner):
                 with c: c.execute("UPDATE connections SET state='ready',detail=?,next_at=? WHERE provider=?",(detail,time.time()+900,provider))
             except Exception as e:
                 with c: c.execute("UPDATE connections SET state='retry',detail=?,next_at=? WHERE provider=?",("Provider read failed: "+type(e).__name__,time.time()+300,provider))
+        from customer_accountant import run as run_accountant
+        run_accountant(c)
 def pause(owner,provider):
     with lock(owner),tenant(owner) as c:
         with c:
