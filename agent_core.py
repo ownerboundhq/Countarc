@@ -93,6 +93,17 @@ def local_policy(context):
 
 def reserve(c):
     if os.getenv("COUNTARC_AI_CONSENT")!="yes": raise RuntimeError("AI consent required")
+    if os.getenv('DATABASE_URL'):
+        import customer_connections as cc
+        cap=int(os.getenv('COUNTARC_AI_OPERATOR_DAILY_CALLS','200'))
+        if not 1<=cap<=10000: raise ValueError('Invalid operator AI call limit')
+        with cc.registry() as registry:
+            registry.execute('CREATE TABLE IF NOT EXISTS operator_ai_budget(day TEXT PRIMARY KEY,calls INTEGER NOT NULL)')
+            registry.execute('BEGIN IMMEDIATE')
+            day=stamp()[:10]
+            registry.execute('INSERT OR IGNORE INTO operator_ai_budget VALUES(?,0)',(day,))
+            if not registry.execute('UPDATE operator_ai_budget SET calls=calls+1 WHERE day=? AND calls<?',(day,cap)).rowcount:
+                raise RuntimeError('Operator AI daily budget exhausted')
     limit=int(os.environ["COUNTARC_AI_DAILY_CALLS"])
     if not 1<=limit<=1000: raise ValueError("Invalid AI daily call limit")
     day=stamp()[:10]
@@ -176,3 +187,4 @@ if __name__=="__main__":
         try: cycle()
         except Exception as e: print("Agent failure:",type(e).__name__,flush=True)
         time.sleep(30)
+

@@ -26,6 +26,7 @@ class ShopifyCustomerTests(unittest.TestCase):
             cs.init(c)
             with c:
                 c.execute("UPDATE connections SET state='ready',next_at=?",(time.time()+900,))
+                c.execute("INSERT OR REPLACE INTO source_sync SELECT provider,?,'fixture snapshot' FROM connections",(time.time(),))
                 c.execute("INSERT INTO customer_settings VALUES(1,'2025-01-01')")
                 c.execute("INSERT INTO bank_accounts VALUES('bank-id',?)",(json.dumps(dict(id="bank-id",type="depository",currency="CAD")),))
                 p=dict(id="p1",issuedAt="2025-12-01T12:00:00Z",net=dict(amount="90.00",currencyCode="CAD"),status="PAID",transactionType="DEPOSIT",externalTraceId="trace")
@@ -72,3 +73,4 @@ class ShopifyCustomerTests(unittest.TestCase):
             self.assertEqual(c.execute("SELECT COUNT(*) FROM shopify_evidence WHERE present=1").fetchone()[0],3)
             with patch.object(cs,"pages",side_effect=[[dict(id="new")],[]]): cs.sync(c,row)
             self.assertEqual(c.execute("SELECT COUNT(*) FROM shopify_evidence WHERE present=1").fetchone()[0],1)
+

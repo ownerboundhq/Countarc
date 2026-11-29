@@ -1,0 +1,251 @@
+"""Customer workspace: one identity, evidence store and accountant engine."""
+import base64
+import hashlib
+import json
+import os
+import time
+from datetime import date
+from pathlib import Path
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, Response
+import customer_connections as cc
+import customer_accountant as ca
+import file_imports as fi
+
+web = Blueprint('workspace', __name__)
+
+
+def owner():
+    if not session.get('owner'):
+        abort(401)
+    return session['owner']
+
+
+def init(c):
+    ca.init(c)
+    c.executescript('''CREATE TABLE IF NOT EXISTS business_profile(
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),name TEXT NOT NULL,country TEXT NOT NULL,
+      currency TEXT NOT NULL,year_end TEXT NOT NULL,updated REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS business_memory(
+      id TEXT PRIMARY KEY,note TEXT NOT NULL,created REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS documents(
+      id TEXT PRIMARY KEY,name TEXT NOT NULL,kind TEXT NOT NULL,content BLOB NOT NULL,
+      size INTEGER NOT NULL,created REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS work_requests(
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),requested REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS worker_status(
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),started REAL NOT NULL,finished REAL,state TEXT NOT NULL);''')
+
+
+def queue(c):
+    with c:
+        c.execute('INSERT OR REPLACE INTO work_requests VALUES(1,?)', (time.time(),))
+
+
+def ai_available():
+    return bool(os.getenv('GEMINI_API_KEY') and os.getenv('GEMINI_MODEL') and os.getenv('COUNTARC_AI_CONSENT') == 'yes' and os.getenv('COUNTARC_AI_DAILY_CALLS'))
+
+
+@web.get('/')
+def landing():
+    if session.get('owner'):
+        return redirect('/app')
+    page = Path(__file__).with_name('index.html').read_text(encoding='utf-8')
+    # The same marketing page works on Pages and the hosted application.
+    return Response(page.replace('<!-- hosted-config -->', '<script>window.COUNTARC_APP_URL=location.origin;</script>'), mimetype='text/html')
+
+
+@web.get('/login')
+@web.get('/register')
+def login():
+    if session.get('owner'):
+        return redirect('/app')
+    return render_template('login.html', configured=cc.configured('google'), csrf=session['csrf'])
+
+
+@web.get('/app')
+@web.get('/app/<section>')
+def workspace(section='overview'):
+    if not session.get('owner'):
+        return redirect('/login')
+    if section not in ('overview', 'connections', 'documents', 'work', 'settings'):
+        abort(404)
+    user = owner()
+    with cc.lock(user), cc.tenant(user) as c:
+        init(c)
+        profile = c.execute('SELECT * FROM business_profile WHERE singleton=1').fetchone()
+        permission = ca.permission(c)
+        # Invalidate old work immediately if source evidence changed or went stale.
+        if permission and permission[0]:
+            goals = ca.discover(c, date.today())
+            if goals is not None:
+                ca.synchronize(c, goals)
+        summary = ca.overview(c)
+        connections = [dict(r) for r in c.execute('SELECT provider,state,detail FROM connections ORDER BY provider')]
+        syncs = {r[0]: r[1] for r in c.execute('SELECT provider,last_success FROM source_sync')}
+        work = [dict(r) for r in c.execute("SELECT id,role,kind,state,detail,updated FROM customer_objectives WHERE state<>'inactive' ORDER BY updated DESC LIMIT 100")]
+        documents = [dict(r) for r in c.execute('SELECT id,name,kind,size,created FROM documents ORDER BY created DESC')]
+        memory = [dict(r) for r in c.execute('SELECT id,note,created FROM business_memory ORDER BY created DESC')]
+        history = c.execute('SELECT start_date FROM customer_settings WHERE singleton=1').fetchone()
+        worker = c.execute('SELECT * FROM worker_status WHERE singleton=1').fetchone()
+        sources = fi.active(c)
+        reports = fi.reports(c)
+        maps = dict(c.execute('SELECT source,account FROM file_bank_map')) if ca.exists(c, 'file_bank_map') else {}
+    import customer_shopify as cs
+    return render_template('workspace.html', section=section, profile=dict(profile) if profile else None,
+        summary=summary, connections=connections, syncs=syncs, work=work, documents=documents,
+        memory=memory, start=history[0] if history else date.today().replace(day=1).isoformat(),
+        today=date.today().isoformat(), csrf=session['csrf'], providers={p:cc.configured(p) for p in cc.OAUTH},
+        shopify_configured=cs.configured(), ai_available=ai_available(), worker=dict(worker) if worker else None,
+        sources=sources, reports=reports, maps=maps)
+
+
+@web.post('/app/settings')
+def settings():
+    name = request.form.get('name', '').strip()
+    year_end = request.form.get('year_end', '12-31')
+    try:
+        date.fromisoformat('2000-' + year_end)
+        start = date.fromisoformat(request.form['start'])
+        if not 1 <= len(name) <= 160 or start > date.today():
+            raise ValueError()
+    except (ValueError, KeyError):
+        abort(400, 'Enter a business name and valid dates.')
+    with cc.lock(owner()), cc.tenant(owner()) as c:
+        init(c)
+        c.execute('INSERT OR REPLACE INTO business_profile VALUES(1,?,?,?,?,?)', (name, 'CA', 'CAD', year_end, time.time()))
+        c.execute('INSERT OR REPLACE INTO customer_settings VALUES(1,?)', (start.isoformat(),))
+        c.execute("UPDATE connections SET next_at=0 WHERE state IN ('ready','retry','queued')")
+        queue(c)
+    flash('Business settings saved.')
+    return redirect('/app/connections')
+
+
+@web.post('/app/activate')
+def activate():
+    with cc.lock(owner()), cc.tenant(owner()) as c:
+        init(c)
+        active = request.form.get('active') == 'yes'
+        if active and not c.execute('SELECT 1 FROM business_profile').fetchone():
+            flash('Add your business details first.')
+            return redirect('/app/settings')
+        ai = request.form.get('ai') == 'yes'
+        if ai and not ai_available():
+            abort(409, 'AI is not connected yet. You can still activate rules-based accounting.')
+        ca.configure(c, active, ai)
+        queue(c)
+    flash('Countarc activated.' if active else 'Countarc paused.')
+    return redirect('/app')
+
+
+@web.post('/app/import')
+def import_records():
+    try:
+        source = request.form['source']
+        raw = request.files['file'].read(fi.LIMIT + 1)
+        with cc.lock(owner()), cc.tenant(owner()) as c:
+            init(c)
+            fi.upload(c, source, raw, request.form.get('confirmed') == 'yes', request.form.get('signed') == 'yes')
+            # Deterministic work can finish in this request. AI runs only in the worker.
+            permission = ca.permission(c)
+            if permission and not permission[1]:
+                ca.run(c)
+            queue(c)
+    except (ValueError, KeyError, ArithmeticError, UnicodeError) as exc:
+        flash(str(exc)[:240])
+        return redirect('/app/documents')
+    flash('Records imported. Accounting work is available in your workspace.')
+    return redirect('/app/work')
+
+
+@web.post('/app/map')
+def map_files():
+    import sqlite3
+    try:
+        with cc.lock(owner()), cc.tenant(owner()) as c:
+            fi.mapping(c, request.form['source'], request.form['account'])
+            queue(c)
+    except (KeyError, ValueError, sqlite3.IntegrityError):
+        abort(400, 'Choose a statement and its matching accounting account.')
+    return redirect('/app/documents')
+
+
+@web.post('/app/documents')
+def upload_document():
+    upload = request.files.get('file')
+    if not upload:
+        abort(400, 'Choose a document.')
+    raw = upload.read(fi.LIMIT + 1)
+    if not raw or len(raw) > fi.LIMIT:
+        abort(400, 'Documents must be between 1 byte and 8 MB.')
+    from werkzeug.utils import secure_filename
+    name = secure_filename(upload.filename or '')[:180]
+    if Path(name).suffix.lower() not in ('.pdf', '.png', '.jpg', '.jpeg', '.csv', '.eml'):
+        abort(400, 'Use a PDF, image, CSV or email file.')
+    kind = request.form.get('kind', 'receipt')
+    if kind not in ('receipt', 'bill', 'statement', 'email'):
+        abort(400)
+    key = hashlib.sha256(raw).hexdigest()
+    with cc.lock(owner()), cc.tenant(owner()) as c:
+        init(c)
+        c.execute('INSERT OR IGNORE INTO documents VALUES(?,?,?,?,?,?)', (key, name, kind, cc.seal({'data':base64.b64encode(raw).decode()}), len(raw), time.time()))
+    flash('Document saved. Filing a document does not post an expense or claim tax.')
+    return redirect('/app/documents')
+
+
+@web.get('/app/documents/<key>')
+def download_document(key):
+    with cc.tenant(owner()) as c:
+        init(c)
+        row = c.execute('SELECT name,content FROM documents WHERE id=?', (key,)).fetchone()
+    if not row:
+        abort(404)
+    return Response(base64.b64decode(cc.unseal(row[1])['data']), mimetype='application/octet-stream',
+        headers={'Content-Disposition':'attachment; filename="' + row[0] + '"'})
+
+
+@web.post('/app/memory')
+def save_memory():
+    note = request.form.get('note', '').strip()
+    if not 1 <= len(note) <= 2000:
+        abort(400, 'Enter a note of up to 2,000 characters.')
+    with cc.lock(owner()), cc.tenant(owner()) as c:
+        init(c)
+        c.execute('INSERT OR IGNORE INTO business_memory VALUES(?,?,?)', (hashlib.sha256(note.encode()).hexdigest(), note, time.time()))
+    flash('Business note saved. Posting permissions are managed separately.')
+    return redirect('/app/settings')
+
+
+@web.get('/app/workpapers.json')
+def workpapers():
+    with cc.lock(owner()), cc.tenant(owner()) as c:
+        return jsonify(fi.reports(c))
+
+
+@web.get('/healthz')
+def health():
+    return jsonify(status='ok', application='countarc')
+
+
+@web.get('/app-config.js')
+def app_config():
+    return Response('window.COUNTARC_APP_URL=location.origin;', mimetype='text/javascript')
+
+
+@web.post('/internal/cycle')
+def scheduled_cycle():
+    # Cloud Scheduler uses a Google-signed identity token, never a URL secret.
+    from google.oauth2 import id_token
+    from google.auth.transport.requests import Request
+    bearer = request.headers.get('Authorization', '')
+    expected = os.getenv('COUNTARC_SCHEDULER_EMAIL')
+    if not expected or not bearer.startswith('Bearer '):
+        abort(401)
+    try:
+        claims = id_token.verify_oauth2_token(bearer[7:], Request(), os.environ['COUNTARC_PUBLIC_URL'])
+        if claims.get('email') != expected or claims.get('email_verified') is not True:
+            abort(403)
+    except ValueError:
+        abort(403)
+    from customer_sync import cycle
+    cycle()
+    return jsonify(status='completed')

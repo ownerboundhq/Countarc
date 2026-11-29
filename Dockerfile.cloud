@@ -1,0 +1,11 @@
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements*.txt ./
+RUN pip install --no-cache-dir -r requirements-cloud.txt && useradd --create-home --uid 10001 countarc
+COPY *.py index.html app-config.js ./
+COPY templates ./templates
+COPY static ./static
+USER countarc
+ENV PYTHONUNBUFFERED=1 COUNTARC_CUSTOMER_DATA=/tmp/countarc
+EXPOSE 8080
+CMD ["python", "hosted.py"]

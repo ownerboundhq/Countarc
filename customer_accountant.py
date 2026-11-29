@@ -34,6 +34,9 @@ def permission(c):
     if not exists(c,"accountant_permission"): return None
     return c.execute("SELECT active,ai FROM accountant_permission WHERE singleton=1").fetchone()
 def fresh(c,provider):
+    if exists(c,'source_sync'):
+        row=c.execute("SELECT c.state,s.last_success FROM connections c JOIN source_sync s ON s.provider=c.provider WHERE c.provider=?",(provider,)).fetchone()
+        return bool(row and row[0]=='ready' and 0<=time.time()-row[1]<=3600)
     row=c.execute("SELECT state,next_at FROM connections WHERE provider=?",(provider,)).fetchone()
     return bool(row and row[0]=="ready" and row[1]>=time.time()-3600)
 def money(value):
@@ -271,3 +274,4 @@ def overview(c):
             elif d["type"]=="pending_bank": pending+=1
             elif d["type"]=="payment_evidence_link": links+=1;linked[d["currency"]]+=d["amount_cents"]
     return dict(active=bool(p[0]),ai=bool(p[1]),counts=counts,aging={k:dict(v) for k,v in aging.items()},cash=dict(cash),followups=followups,journals=journals,pending=pending,links=links,linked=dict(linked))
+
