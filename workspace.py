@@ -74,7 +74,7 @@ def brand_asset(filename):
 def workspace(section='overview'):
     if not session.get('owner'):
         return redirect('/login')
-    if section not in ('overview', 'connections', 'documents', 'work', 'settings'):
+    if section not in ('overview', 'connections', 'documents', 'work', 'settings', 'approvals'):
         abort(404)
     user = owner()
     with cc.lock(user), cc.tenant(user) as c:
@@ -94,6 +94,9 @@ def workspace(section='overview'):
         memory = [dict(r) for r in c.execute('SELECT id,note,created FROM business_memory ORDER BY created DESC')]
         history = c.execute('SELECT start_date FROM customer_settings WHERE singleton=1').fetchone()
         worker = c.execute('SELECT * FROM worker_status WHERE singleton=1').fetchone()
+        import writeback
+        approval_candidates = writeback.candidates(c) if section == 'approvals' else []
+        approval_history = writeback.status(c) if section == 'approvals' else []
         last_success = c.execute('SELECT finished FROM worker_success WHERE singleton=1').fetchone()
         sources = fi.active(c)
         reports = fi.reports(c)
@@ -105,7 +108,31 @@ def workspace(section='overview'):
         today=date.today().isoformat(), csrf=session['csrf'], providers={p:cc.configured(p) for p in cc.OAUTH},
         shopify_configured=cs.configured(), ai_available=ai_available(), worker=dict(worker) if worker else None,
         sources=sources, reports=reports, maps=maps,
+        approval_candidates=approval_candidates, approval_history=approval_history,
         last_success=time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(last_success[0])) if last_success else None)
+
+
+@web.post('/app/approvals')
+def decide_approval():
+    import writeback
+    user = owner()
+    decision = request.form.get('decision')
+    try:
+        with cc.lock(user), cc.tenant(user) as c:
+            if decision == 'approve':
+                writeback.approve(c, request.form['id'], request.form['revision'], request.form.get('confirmed') == 'yes')
+            elif decision == 'reject':
+                writeback.reject(c, request.form['id'], request.form['revision'])
+            elif decision == 'cancel':
+                writeback.cancel(c, request.form['id'])
+            else:
+                abort(400)
+            queue(c)
+    except (ValueError, KeyError):
+        flash('This item changed or could not be authorized. Review the current evidence.')
+        return redirect('/app/approvals')
+    flash('Decision recorded. Approved sandbox actions are processed by the worker.')
+    return redirect('/app/approvals')
 
 
 @web.post('/app/settings')
