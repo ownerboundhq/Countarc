@@ -71,7 +71,7 @@ class BankLedgerTests(unittest.TestCase):
         with cc.tenant(self.a) as c: ca.run(c,as_of=date(2026,1,1))
         result=client.get("/bank-journal.csv")
         self.assertEqual(result.status_code,200);self.assertIn(b"expense:fees",result.data)
-        self.assertIn(b"Verified bank bookkeeping",client.get("/").data)
+        self.assertIn(b"Verified bank bookkeeping",client.get("/advanced").data)
 
     def test_year_of_autonomous_posting_and_monthly_expected_results(self):
         self.prepare()
@@ -116,3 +116,4 @@ class BankLedgerTests(unittest.TestCase):
             ca.run(c,as_of=date(2026,1,1))
             self.assertIn("expense:other",[r[4] for r in bl.export_rows(c)])
             self.assertEqual(c.execute("SELECT COUNT(*) FROM expense_policy_history").fetchone()[0],3)
+

@@ -1,0 +1,4 @@
+-r requirements-agent.txt
+waitress>=3.0,<4
+psycopg[binary]>=3.2,<4
+google-cloud-storage>=3,<4

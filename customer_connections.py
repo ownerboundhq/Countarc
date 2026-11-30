@@ -7,7 +7,8 @@ from contextlib import contextmanager
 from decimal import Decimal
 from datetime import date
 from cryptography.fernet import Fernet
-import fcntl
+if os.name != 'nt':
+    import fcntl
 from accounting_providers import QuickBooks,Xero,Wave,sync as sync_accounting
 
 OAUTH={
@@ -19,11 +20,14 @@ OAUTH={
 def root():
     p=Path(os.environ["COUNTARC_CUSTOMER_DATA"]).resolve()
     p.mkdir(mode=0o700,parents=True,exist_ok=True)
-    if p.stat().st_mode & 0o077: raise RuntimeError("Customer data directory must be private (0700)")
+    if os.name != 'nt' and p.stat().st_mode & 0o077: raise RuntimeError("Customer data directory must be private (0700)")
     return p
 def connect(path):
+    if os.getenv('DATABASE_URL'):
+        from cloud_database import Database
+        return Database('countarc_registry' if path.name == 'registry.sqlite' else 'countarc_' + path.parent.name[:48])
     fd=os.open(path,os.O_CREAT|os.O_RDWR,0o600);os.close(fd)
-    if path.stat().st_mode & 0o077: raise RuntimeError("Database must be private (0600)")
+    if os.name != 'nt' and path.stat().st_mode & 0o077: raise RuntimeError("Database must be private (0600)")
     c=sqlite3.connect(path,timeout=20);c.row_factory=sqlite3.Row
     return c
 def registry():
@@ -49,16 +53,28 @@ def tenant(owner):
     CREATE TABLE IF NOT EXISTS customer_settings(singleton INTEGER PRIMARY KEY CHECK(singleton=1),start_date TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS connection_audit(id INTEGER PRIMARY KEY,provider TEXT,action TEXT,at REAL);
     CREATE TABLE IF NOT EXISTS bank_link_intents(singleton INTEGER PRIMARY KEY CHECK(singleton=1),browser TEXT NOT NULL,expires REAL NOT NULL);
-    CREATE TABLE IF NOT EXISTS provider_environment(provider TEXT PRIMARY KEY,environment TEXT NOT NULL);""")
+    CREATE TABLE IF NOT EXISTS provider_environment(provider TEXT PRIMARY KEY,environment TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS source_sync(provider TEXT PRIMARY KEY,last_success REAL NOT NULL,coverage TEXT NOT NULL);""")
     return c
 @contextmanager
 def lock(owner):
     # One refresh/sync/connection mutation per tenant; no concurrent token rotation.
+    if os.getenv('DATABASE_URL'):
+        from cloud_database import lock as database_lock
+        with database_lock(owner): yield
+        return
     p=root()/owner;p.mkdir(mode=0o700,exist_ok=True)
     with open(p/"sync.lock","a") as f:
-        fcntl.flock(f,fcntl.LOCK_EX)
+        if os.name == 'nt':
+            import msvcrt
+            f.seek(0);f.write('0');f.flush();f.seek(0)
+            msvcrt.locking(f.fileno(),msvcrt.LK_LOCK,1)
+        else: fcntl.flock(f,fcntl.LOCK_EX)
         try: yield
-        finally: fcntl.flock(f,fcntl.LOCK_UN)
+        finally:
+            if os.name == 'nt':
+                f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
+            else: fcntl.flock(f,fcntl.LOCK_UN)
 def vault(): return Fernet(os.environ["COUNTARC_TOKEN_KEY"].encode())
 def seal(data): return vault().encrypt(json.dumps(data).encode())
 def unseal(blob): return json.loads(vault().decrypt(blob))
@@ -267,7 +283,9 @@ def tick(owner):
                     result=sync_accounting(c,adapter)
                     detail=f"{result['accounts']} accounts, {result['invoices']} invoices. "
                     detail+=historical(c,adapter,settings[0]) if settings else "Select a history start date."
-                with c: c.execute("UPDATE connections SET state='ready',detail=?,next_at=? WHERE provider=?",(detail,time.time()+900,provider))
+                with c:
+                    c.execute("UPDATE connections SET state='ready',detail=?,next_at=? WHERE provider=?",(detail,time.time()+900,provider))
+                    c.execute("INSERT OR REPLACE INTO source_sync VALUES(?,?,?)",(provider,time.time(),detail))
             except Exception as e:
                 with c: c.execute("UPDATE connections SET state='retry',detail=?,next_at=? WHERE provider=?",("Provider read failed: "+type(e).__name__,time.time()+300,provider))
         from customer_accountant import run as run_accountant
@@ -279,3 +297,4 @@ def pause(owner,provider):
         with c:
             c.execute("UPDATE connections SET state='paused' WHERE provider=?",(provider,))
             c.execute("INSERT INTO connection_audit(provider,action,at) VALUES(?,'paused',?)",(provider,time.time()))
+

@@ -3,3 +3,12 @@
 !requirements.txt
 !requirements-agent.txt
 !Dockerfile
+!Dockerfile.cloud
+!requirements-cloud.txt
+!index.html
+!app-config.js
+!templates/
+!templates/**
+!static/
+!static/**
+

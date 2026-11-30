@@ -64,6 +64,7 @@ class MonthCloseTests(unittest.TestCase):
         self.assertEqual(client.get("/close/2025-01.json").status_code,404)
         with cc.tenant(self.a) as c: ca.run(c,as_of=date(2025,2,1))
         self.assertEqual(client.get("/close/2025-01.json").json["profit"],15000)
-        self.assertIn(b"source balances agree",client.get("/").data)
+        self.assertIn(b"source balances agree",client.get("/advanced").data)
         with client.session_transaction() as s: s["owner"]=self.b
         self.assertEqual(client.get("/close/2025-01.json").status_code,404)
+

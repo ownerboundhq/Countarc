@@ -39,6 +39,7 @@ def seed():
         init_accounts(c);cs.init(c)
         with c:
             c.execute("UPDATE connections SET state='ready',next_at=?,detail='Synthetic fixture; no live API connection'",(time.time()+86400,))
+            c.execute("INSERT OR REPLACE INTO source_sync SELECT provider,?,'Synthetic fixture' FROM connections",(time.time(),))
             c.execute("INSERT INTO customer_settings VALUES(1,'2025-01-01')")
             for id,name,typ in [("101","Operating account","Bank"),("202","Bank charges","Expense")]:
                 a=dict(id=id,name=name,account_type=typ,currency="CAD",active=True)
@@ -65,10 +66,13 @@ def seed():
 def advance(owner):
     with cc.lock(owner),cc.tenant(owner) as c:
         # Keep fixture source availability current without performing a provider sync.
-        with c: c.execute("UPDATE connections SET next_at=? WHERE state='ready'",(time.time()+86400,))
+        with c:
+            c.execute("UPDATE connections SET next_at=? WHERE state='ready'",(time.time()+86400,))
+            c.execute("UPDATE source_sync SET last_success=?",(time.time(),))
         ca.run(c,as_of=DEMO_DAY)
 def app_for(owner,port=8081):
     app=cp.create_app()
+    app.view_functions['workspace.landing']=app.view_functions['home']
     # Prevent all real provider authorization and external actions in the demo.
     allowed={"/","/bank-journal.csv","/demo/repair"}
     @app.before_request
@@ -112,3 +116,5 @@ def run(port=8081):
         try: server.serve_forever()
         finally: stop.set();thread.join(timeout=10);server.server_close()
 if __name__=="__main__": run()
+
+

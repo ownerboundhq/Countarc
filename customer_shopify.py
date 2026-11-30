@@ -112,7 +112,7 @@ def goals(c,start):
     payouts=[(r[0],json.loads(r[1]),bool(r[2])) for r in c.execute("SELECT id,body,present FROM shopify_evidence WHERE kind='payout'")]
     balance=defaultdict(list);refs=defaultdict(int);banks=defaultdict(list)
     for body, in c.execute("SELECT body FROM shopify_evidence WHERE kind='balance' AND present=1"):
-        r=json.loads(body);pid=r.get("associatedPayout",{}).get("id")
+        r=json.loads(body);pid=(r.get("associatedPayout") or {}).get("id")
         if pid: balance[pid].append(r)
     opts,selected=options(c)
     bank=next((x for x in opts if x["id"]==selected),None)
@@ -175,3 +175,4 @@ def overview(c):
         if not a or actual["type"]!="shopify_verified_settlement" or a[0]!=encode(actual): needs["verification_required"]+=1;continue
         t=totals[actual["currency"]];t["count"]+=1;t["gross"]+=actual["gross_cents"];t["fees"]+=actual["fees_cents"];t["net"]+=actual["net_cents"]
     return dict(totals=dict(totals),issues=dict(needs),payouts=len(goals_now))
+

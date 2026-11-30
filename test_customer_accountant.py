@@ -14,6 +14,7 @@ class CustomerAccountantTests(unittest.TestCase):
             with c:
                 c.execute("INSERT INTO customer_settings VALUES(1,'2025-01-01')")
                 c.execute("UPDATE connections SET state='ready',next_at=?",(time.time()+900,))
+                c.execute("INSERT OR REPLACE INTO source_sync SELECT provider,?,'fixture snapshot' FROM connections",(time.time(),))
                 for i,balance,currency,due in [("A","100.25","CAD","2025-12-01"),("B","200.00","USD","2026-01-05"),("C","0","CAD","2025-01-01"),("D","10",None,"2025-01-01")]:
                     c.execute("INSERT INTO accounting_evidence VALUES('invoice',?,?,1,'now')",(i,json.dumps(dict(id=i,balance=balance,currency=currency,due_date=due,provider_status=None))))
                 for i in ("cash","sales"): c.execute("INSERT INTO accounting_evidence VALUES('account',?,?,1,'now')",(i,"{}"))
@@ -104,3 +105,4 @@ class CustomerAccountantTests(unittest.TestCase):
                 c.execute("UPDATE accounting_evidence SET body=? WHERE id='cash'",(json.dumps(dict(id="cash",name="Bank",account_type="Bank",currency="CAD",active=True)),))
                 c.execute("INSERT INTO bank_accounts VALUES('bank',?)",(json.dumps(dict(id="bank",type="depository",currency="USD")),))
             with self.assertRaises(ValueError): ca.map_account(c,"bank","cash")
+
