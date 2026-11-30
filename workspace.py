@@ -119,6 +119,7 @@ def decide_approval():
     decision = request.form.get('decision')
     try:
         with cc.lock(user), cc.tenant(user) as c:
+            init(c)
             if decision == 'approve':
                 writeback.approve(c, request.form['id'], request.form['revision'], request.form.get('confirmed') == 'yes')
             elif decision == 'reject':
