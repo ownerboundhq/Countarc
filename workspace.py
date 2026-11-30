@@ -59,7 +59,25 @@ def landing():
 def login():
     if session.get('owner'):
         return redirect('/app')
-    return render_template('login.html', configured=cc.configured('google'), csrf=session['csrf'])
+    from firebase_login import config
+    return render_template('login.html', configured=cc.configured('google'), firebase=config(), csrf=session['csrf'])
+
+
+@web.post('/login/firebase')
+def firebase_sign_in():
+    import secrets
+    from firebase_login import verify
+    from google.auth.exceptions import GoogleAuthError
+    try:
+        claims = verify(request.form.get('token'))
+    except (GoogleAuthError, ValueError, KeyError, TypeError):
+        flash('Sign-in could not be completed. Please try again.')
+        return redirect('/login')
+    user = cc.register_identity(claims)
+    session.clear()
+    session.update(owner=user, browser=secrets.token_urlsafe(32), csrf=secrets.token_urlsafe(32))
+    session.permanent = True
+    return redirect('/app')
 
 
 @web.get('/brand/<path:filename>')
