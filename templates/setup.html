@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{csrf}}">{% endmacro %}
+{% macro advance(label) %}<form method="post" action="/app/setup">{{token()}}<button name="action" value="next">{{label}}</button></form>{% endmacro %}
+{% macro back() %}<form method="post" action="/app/setup">{{token()}}<button class="quiet" name="action" value="back">Back</button></form>{% endmacro %}
+{% macro status(p) %}{% if p in states %}<span class="badge">{{ {'ready':'Connected','queued':'Connected · waiting for records','retry':'Connection needs attention','paused':'Paused'}.get(states[p], 'Check connection') }}</span>{% endif %}{% endmacro %}
+{% block content %}
+<style>
+.setup{max-width:650px;margin:24px auto 64px}.setup .card{margin:16px 0;padding:clamp(20px,5vw,36px)}.setup h1{font-size:clamp(30px,6vw,44px);line-height:1.1;margin:12px 0}.setup h2{font-size:19px;margin:0}.setup p{line-height:1.55}.setup-progress{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 24px}.setup-progress span{height:5px;border-radius:4px;background:#dbe4e5}.setup-progress .done{background:#147561}.setup-provider{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #dbe4e5;padding:16px;border-radius:12px;margin:10px 0}.setup-provider form{margin:0}.setup-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:24px}.setup button{min-height:46px}.setup .primary form button{width:100%}.setup label{display:block;margin:12px 0}.setup input:not([type=hidden]):not([type=checkbox]),.setup select{width:100%;box-sizing:border-box}.setup .check{display:flex;align-items:flex-start;gap:10px}.setup .check input{margin-top:4px}.setup .smallprint{font-size:14px;color:#48616a}.setup a{overflow-wrap:anywhere}.setup .badge{white-space:normal}
+</style>
+<div class="setup">
+<p class="eyebrow">YOUR NEW ACCOUNTANT · STEP {{step}} OF 4</p>
+<div class="setup-progress" role="progressbar" aria-label="Accountant setup" aria-valuemin="1" aria-valuemax="4" aria-valuenow="{{step}}">{% for n in range(1,5) %}<span class="{{'done' if n<=step else ''}}"></span>{% endfor %}</div>
+<section class="card">
+{% if step==1 %}
+<h1>Meet your new accountant.</h1><p>Tell us a little about your business. We'll take it from there.</p>
+<form method="post" action="/app/setup">{{token()}}<label>Business name<input name="name" autocomplete="organization" maxlength="160" value="{{profile.name if profile else ''}}" required></label><p><strong>Canada · Canadian dollars</strong></p><p class="smallprint">The current beta supports Canadian-dollar businesses. You can add tax and year-end details later, when needed.</p><button name="action" value="business">Get started</button></form>
+{% elif step==2 %}
+<h1>What do you use for accounting?</h1><p>Sign in to your existing software. Your password stays with your provider.</p>
+{% for p,n in [('wave','Wave'),('quickbooks','QuickBooks Online'),('xero','Xero')] %}
+<div class="setup-provider"><div><h2>{{n}}</h2>{{status(p)}}{% if not providers[p] %}<p class="smallprint">Online connection not available yet.</p>{% endif %}</div><form method="post" action="/oauth/{{p}}/start">{{token()}}<button {% if not providers[p] or states.get(p) in ('ready','queued') %}disabled{% endif %}>{{'Reconnect' if p in states else 'Connect'}} {{n}}</button></form></div>
+{% endfor %}
+{% if choices %}<form method="post" action="/choose-xero">{{token()}}<label>Which Xero business should we use?<select name="company" required>{% for c in choices %}<option value="{{c.id}}">{{c.name}}</option>{% endfor %}</select></label><button>Confirm business</button></form>{% endif %}
+<p class="smallprint">Use something else, or don't have accounting software? You can skip this step. Supported Wave files can be imported after setup; other accounting systems may require a future connection.</p>
+<div class="setup-actions">{{back()}}{{advance('Continue' if states.get('wave') in ('ready','queued') or states.get('quickbooks') in ('ready','queued') or states.get('xero') in ('ready','queued') else 'Skip for now')}}</div>
+{% elif step==3 %}
+<h1>Where does your money move?</h1><p>Connect the accounts your business uses. Add the rest whenever you're ready.</p>
+<div class="setup-provider"><div><h2>Business bank account or card</h2>{{status('plaid')}}<p class="smallprint">Deposits, purchases and payments from supported institutions.</p></div><button id="bank" {% if not bank or states.get('plaid') in ('ready','queued') %}disabled{% endif %}>Connect bank or card</button><p id="bank-status" role="status">{% if not bank %}Online bank connection not available yet. Import a statement after setup.{% endif %}</p></div>
+<div class="setup-provider"><div><h2>Shopify</h2>{{status('shopify')}}<p class="smallprint">Payouts and processing fees.</p></div><form method="post" action="/shopify/start">{{token()}}<label>Your Shopify store address<input name="shop" placeholder="your-store.myshopify.com" required></label><button {% if not shopify_configured or states.get('shopify') in ('ready','queued') %}disabled{% endif %}>Connect Shopify</button></form>{% if not shopify_configured %}<p class="smallprint">Online connection not available yet. Import orders after setup.</p>{% endif %}</div>
+<p class="smallprint">Receipts, bills and supported bank statements can be uploaded in Documents after activation. Email connection is not available in this beta.</p>
+<div class="setup-actions">{{back()}}{{advance('Continue')}}</div>
+{% if bank %}<script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script><script>
+const csrf={{csrf|tojson}};const btn=document.getElementById('bank');const statusEl=document.getElementById('bank-status');
+async function post(path,data){const response=await fetch(path,{method:'POST',body:new URLSearchParams({...data,csrf})});if(!response.ok)throw Error('Connection unavailable');return response.json()}
+btn.addEventListener('click',async()=>{btn.disabled=true;statusEl.textContent='Opening your bank…';try{const t=await post('/bank/link',{});Plaid.create({token:t.link_token,onSuccess:async(public_token)=>{try{await post('/bank/exchange',{public_token});location.reload()}catch(e){statusEl.textContent='We could not connect your bank. Try again.';btn.disabled=false}},onExit:()=>{statusEl.textContent='You can try again or continue.';btn.disabled=false}}).open()}catch(e){statusEl.textContent='Bank connection unavailable. You can continue and import a statement later.';btn.disabled=false}});
+</script>{% endif %}
+{% else %}
+<h1>Put your accountant to work.</h1><p>Countarc will review available records, look for discrepancies and show you what needs your attention.</p>
+{% if states.values()|select('in',['ready','queued'])|list|length == 0 and not sources %}<p class="notice">No records connected yet. You can activate now and import supported files to begin.</p>{% endif %}
+<form method="post" action="/app/setup">{{token()}}<label>Review records starting from<input type="date" name="start" value="{{start}}" max="{{today}}" required></label><p class="smallprint">You can change this date later. Available history depends on your financial providers.</p>
+{% if ai_available %}<label class="check"><input type="checkbox" name="ai" value="yes">Allow AI to investigate accounting work. Only limited status information is shared with the AI service.</label>{% endif %}
+<p class="smallprint">By activating, you authorize ongoing review and local accounting work. Countarc does not change your official books, move money or file taxes in this beta. You can pause it at any time.</p><button name="action" value="activate">Activate my accountant</button></form><div class="setup-actions">{{back()}}</div>
+{% endif %}
+</section><p class="smallprint">Your progress is saved. No API keys or accounting expertise required.</p>
+</div>
+{% endblock %}
