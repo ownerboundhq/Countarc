@@ -6,7 +6,7 @@ import os
 import time
 from datetime import date
 from pathlib import Path
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, Response
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, Response, send_from_directory
 import customer_connections as cc
 import customer_accountant as ca
 import file_imports as fi
@@ -60,6 +60,11 @@ def login():
     if session.get('owner'):
         return redirect('/app')
     return render_template('login.html', configured=cc.configured('google'), csrf=session['csrf'])
+
+
+@web.get('/brand/<path:filename>')
+def brand_asset(filename):
+    return send_from_directory(Path(__file__).with_name('brand'), filename)
 
 
 @web.get('/app')

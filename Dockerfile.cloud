@@ -5,6 +5,7 @@ RUN pip install --no-cache-dir -r requirements-cloud.txt && useradd --create-hom
 COPY *.py index.html app-config.js ./
 COPY templates ./templates
 COPY static ./static
+COPY brand ./brand
 USER countarc
 ENV PYTHONUNBUFFERED=1 COUNTARC_CUSTOMER_DATA=/tmp/countarc
 EXPOSE 8080
