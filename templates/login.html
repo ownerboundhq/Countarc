@@ -1,1 +1,17 @@
-{% extends 'base.html' %}{% block content %}<div class="login card"><p class="eyebrow">Welcome to Countarc</p><h1>More time for your business.</h1><p class="muted">Create your account or sign in with Google.</p><form method="post" action="/oauth/google/start"><input type="hidden" name="csrf" value="{{csrf}}"><button {% if not configured %}disabled{% endif %}>Continue with Google</button></form>{% if not configured %}<p class="muted">Account access is being connected. Please check back shortly.</p>{% endif %}<p><small>Your accounting connections are authorized separately.</small></p></div>{% endblock %}
+{% extends 'base.html' %}{% block content %}<div class="login card"><p class="eyebrow">Welcome to Countarc</p><h1>More time for your business.</h1><p class="muted">Create your account or sign in with Google.</p>
+{% if firebase %}
+<form id="firebase-form" method="post" action="/login/firebase"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="token" id="firebase-token"><button id="firebase-button" type="button" disabled>Continue with Google</button></form>
+<p id="firebase-status" role="status" aria-live="polite">Preparing sign-in…</p>
+<script type="module">
+const button=document.getElementById('firebase-button'),status=document.getElementById('firebase-status');
+try {
+const [{initializeApp},{getAuth,setPersistence,inMemoryPersistence,GoogleAuthProvider,signInWithPopup,signOut}]=await Promise.all([import('https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js')]);
+const auth=getAuth(initializeApp({{firebase|tojson}}));
+await setPersistence(auth,inMemoryPersistence);
+button.disabled=false;status.textContent='';
+button.onclick=async()=>{button.disabled=true;status.textContent='Opening Google sign-in…';try{const result=await signInWithPopup(auth,new GoogleAuthProvider());document.getElementById('firebase-token').value=await result.user.getIdToken();await signOut(auth);document.getElementById('firebase-form').submit()}catch(error){status.textContent='Sign-in did not finish. Try again or use the alternative below if available.';button.disabled=false}};
+}catch(error){status.textContent='Google sign-in is temporarily unavailable.';}
+</script>
+{% endif %}
+{% if configured %}<form method="post" action="/oauth/google/start"><input type="hidden" name="csrf" value="{{csrf}}"><button {% if firebase %}class="quiet"{% endif %}>{{'Alternative Google sign-in' if firebase else 'Continue with Google'}}</button></form>{% elif not firebase %}<p class="muted">Account access is being connected. Please check back shortly.</p>{% endif %}
+<p><small>Your accounting connections are authorized separately.</small></p></div>{% endblock %}
