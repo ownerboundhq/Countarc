@@ -33,7 +33,9 @@ def init(c):
     CREATE TABLE IF NOT EXISTS work_requests(
       singleton INTEGER PRIMARY KEY CHECK(singleton=1),requested REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS worker_status(
-      singleton INTEGER PRIMARY KEY CHECK(singleton=1),started REAL NOT NULL,finished REAL,state TEXT NOT NULL);''')
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),started REAL NOT NULL,finished REAL,state TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS worker_success(
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),finished REAL NOT NULL);''')
 
 
 def queue(c):
@@ -92,6 +94,7 @@ def workspace(section='overview'):
         memory = [dict(r) for r in c.execute('SELECT id,note,created FROM business_memory ORDER BY created DESC')]
         history = c.execute('SELECT start_date FROM customer_settings WHERE singleton=1').fetchone()
         worker = c.execute('SELECT * FROM worker_status WHERE singleton=1').fetchone()
+        last_success = c.execute('SELECT finished FROM worker_success WHERE singleton=1').fetchone()
         sources = fi.active(c)
         reports = fi.reports(c)
         maps = dict(c.execute('SELECT source,account FROM file_bank_map')) if ca.exists(c, 'file_bank_map') else {}
@@ -101,7 +104,8 @@ def workspace(section='overview'):
         memory=memory, start=history[0] if history else date.today().replace(day=1).isoformat(),
         today=date.today().isoformat(), csrf=session['csrf'], providers={p:cc.configured(p) for p in cc.OAUTH},
         shopify_configured=cs.configured(), ai_available=ai_available(), worker=dict(worker) if worker else None,
-        sources=sources, reports=reports, maps=maps)
+        sources=sources, reports=reports, maps=maps,
+        last_success=time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(last_success[0])) if last_success else None)
 
 
 @web.post('/app/settings')
@@ -252,5 +256,5 @@ def scheduled_cycle():
     except ValueError:
         abort(403)
     from customer_sync import cycle
-    cycle()
-    return jsonify(status='completed')
+    result = cycle()
+    return jsonify(result), 503 if result['status'] == 'partial_failure' else 200
