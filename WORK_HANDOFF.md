@@ -1,5 +1,12 @@
 # Countarc — engineering completion handoff
 
+## Integrated workspace update (2026-11-29)
+PR #5 is merged as `00deeb5e5ca9910777c88134f765a8abdf3358d8`. The customer workspace now connects onboarding, statement imports, encrypted documents, business memory, existing accounting workflows and Google OAuth routes. `Dockerfile.cloud` and `hosted.py` serve the actual application; `cloud_database.py` supports persistent PostgreSQL customer schemas and database locks. Explicit last-successful source timestamps replace scheduling-based freshness, and nullable Shopify payout references are handled.
+
+[CI 46325469281](https://github.com/ownerboundhq/Countarc/actions/runs/46325469281) passed all 88 existing tests, SQLite and real PostgreSQL workspace checks, both container builds and existing HTTP checks. These are synthetic integration results, not live-provider verification.
+
+Cloud account access is established and the merged source is cloned in Cloud Shell. Hosting/database/Google OAuth/provider credentials remain to be configured and exercised. The deployment workflow remains disabled. No live application URL is yet verified. The website keeps its existing beta links until hosting is working. See CLOUD_RUNTIME.md for configuration and remaining accounting coverage. Do not describe this build as a fully operational autonomous accountant or beta-ready for real financial writes.
+
 ## Mission and authority
 Build an autonomous accounting employee operating customers' existing financial systems. Deliver completed accounting work, not a chatbot, dashboard, recommendation engine or a collection of disconnected automations. Maintain the original product scope. Continue from main; audit existing code, retain functional components, implement and integrate the missing capabilities first, then exercise the complete workflow, fix defects and verify the product before release. Do not stop at a plan, redesign or a demo. Routine engineering decisions do not require founder approval. Never commit secrets, customer data, authenticated browser profiles or private audit results. This is a public repository. No paid infrastructure or production financial mutation without explicit owner authorization. Do not move funds or file tax returns autonomously.
 
