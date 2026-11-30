@@ -4,12 +4,12 @@ import unittest
 from unittest.mock import patch
 import customer_connections as cc
 import customer_sync as worker
-from test_customer_connections import Connections
+import test_customer_connections as fixtures
 from workspace import init, queue
 
 
 class WorkerTests(unittest.TestCase):
-    setUp = Connections.setUp
+    setUp = fixtures.Connections.setUp
 
     def test_pause_prevents_provider_calls(self):
         with patch.dict(os.environ, {"COUNTARC_WORKER_PAUSED": "yes"}), patch.object(cc, "tick") as tick:
