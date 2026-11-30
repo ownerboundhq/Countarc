@@ -67,6 +67,19 @@ def approve(c,key,revision,confirmation):
     with c:
         c.execute("INSERT INTO external_actions VALUES(?,?,?,?,?,?,?,'approved',NULL,?,?,?)",(key,option["objective"],revision,option["source"],"quickbooks",r["company"],ca.encode(body),"Customer authorized exact sandbox posting and confirmed not already recorded",time.time(),time.time()))
         c.execute("INSERT INTO external_action_history(action_id,state,detail,at) VALUES(?,'approved','Exact journal approved',?)",(key,time.time()))
+def reject(c,key,revision):
+    """Record an explicit rejection of the exact sandbox candidate; no provider call."""
+    init(c)
+    r=connection(c)
+    option=next((x for x in candidates(c) if x["id"]==key and x["revision"]==revision),None)
+    if not option: raise ValueError("Journal is stale or previously decided")
+    a=next(a for k,v,a in bl.current(c) if k==option["objective"] and v==revision)
+    body=payload(key,a)
+    now=time.time()
+    with c:
+        c.execute("INSERT INTO external_actions VALUES(?,?,?,?,?,?,?,'rejected',NULL,?,?,?)",(key,option["objective"],revision,option["source"],"quickbooks",r["company"],ca.encode(body),"Customer rejected this sandbox posting",now,now))
+        c.execute("INSERT INTO external_action_history(action_id,state,detail,at) VALUES(?,'rejected','Customer rejected exact journal',?)",(key,now))
+
 def cancel(c,key):
     if not exists(c): return
     row=c.execute("SELECT state FROM external_actions WHERE id=?",(key,)).fetchone()
