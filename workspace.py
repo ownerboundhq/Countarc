@@ -350,6 +350,21 @@ def health():
     return jsonify(status='ok', application='countarc')
 
 
+@web.get('/readyz')
+def readiness():
+    # Keep liveness independent of the database; deployment requires readiness.
+    try:
+        with cc.registry() as database:
+            database.execute('SELECT 1').fetchone()
+        from firebase_login import config
+        if not (config() or cc.configured('google')):
+            return jsonify(status='unavailable',component='authentication'),503
+    except Exception as exc:
+        print(json.dumps(dict(severity='ERROR',event='readiness_failed',error_type=type(exc).__name__)),flush=True)
+        return jsonify(status='unavailable',component='database'),503
+    return jsonify(status='ready',application='countarc')
+
+
 @web.get('/app-config.js')
 def app_config():
     return Response('window.COUNTARC_APP_URL=location.origin;', mimetype='text/javascript')

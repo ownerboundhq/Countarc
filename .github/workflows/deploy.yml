@@ -62,3 +62,5 @@ jobs:
             --update-env-vars "COUNTARC_PUBLIC_URL=$PUBLIC_URL,COUNTARC_CUSTOMER_DATA=/tmp/countarc" \
             --update-secrets "DATABASE_URL=countarc-database-url:latest,COUNTARC_SESSION_KEY=countarc-session-key:latest,COUNTARC_TOKEN_KEY=countarc-token-key:latest" --quiet
           curl --fail --retry 3 "$PUBLIC_URL/healthz"
+          curl --fail --retry 3 "$PUBLIC_URL/readyz"
+
