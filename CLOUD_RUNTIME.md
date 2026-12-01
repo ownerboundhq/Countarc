@@ -30,6 +30,11 @@ retrieved QuickBooks/Xero supplier balances, due dates and possible duplicate
 references. Historical cutover limits coverage; these are not verified payments
 or tax-credit determinations. Wave bill retrieval is not implemented.
 
+`/app/reports` renders existing close-engine profit/loss, balance sheet and trial
+balance workpapers, with source differences and provisional labels. The integrated
+workspace smoke check now exercises a known close through import, worker execution,
+HTML report rendering and JSON download on both SQLite and PostgreSQL.
+
 `Dockerfile.cloud` runs the customer application on Cloud Run's `PORT`. The original Dockerfile retains the local demo for existing users and regression checks. Production startup rejects a missing persistent database URL.
 
 Required environment:

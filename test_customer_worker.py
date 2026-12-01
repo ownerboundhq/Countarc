@@ -12,7 +12,9 @@ class WorkerTests(unittest.TestCase):
     setUp=base.CustomerAccountantTests.setUp
 
     def test_paused_accountant_does_not_call_providers(self):
-        with cc.tenant(self.a) as c: ca.configure(c,False)
+        with cc.tenant(self.a) as c:
+            ca.configure(c,False)
+            cc.save_connection(c,'plaid','fixture-item',{'access_token':'fixture'},0)
         with patch.object(cc,'sync_bank',side_effect=AssertionError('Unexpected provider read')):
             self.assertEqual(cc.tick(self.a),'paused')
 

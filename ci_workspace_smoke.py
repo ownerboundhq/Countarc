@@ -10,6 +10,7 @@ import customer_connections as cc
 from customer_portal import create_app
 from customer_sync import cycle
 from test_file_imports import WAVE, SHOP, OFX
+from test_month_close import ACCOUNTS, LEDGER
 
 
 def run():
@@ -35,12 +36,16 @@ def run():
             post('/app/import', dict(source=source, confirmed='yes', file=(io.BytesIO(raw), name)))
         post('/app/documents', dict(kind='receipt', file=(io.BytesIO(b'%PDF-1.4 synthetic receipt'), 'receipt.pdf')))
         post('/app/memory', dict(note='Wholesale payment terms are 30 days.'))
+        post('/close/import', dict(month='2025-01',confirmed='yes',accounts=(io.BytesIO(ACCOUNTS),'accounts.csv'),ledger=(io.BytesIO(LEDGER),'ledger.csv')))
         cycle()
-        for path in ['/app', '/app/work', '/app/approvals', '/app/payables', '/app/documents', '/app/connections', '/app/settings', '/advanced']:
+        for path in ['/app', '/app/work', '/app/approvals', '/app/payables', '/app/reports', '/app/documents', '/app/connections', '/app/settings', '/advanced']:
             response = client.get(path)
             assert response.status_code == 200, (path, response.status_code, response.data[:300])
         reports = client.get('/app/workpapers.json').json
         assert reports[0]['income'] == 10000 and reports[0]['expense'] == 500 and reports[0]['profit'] == 9500
+        close=client.get('/close/2025-01.json').json
+        assert close['profit']==15000 and close['assets']==165000 and close['final_close'] is False
+        assert b'150.00' in client.get('/app/reports').data
         with cc.tenant(user) as database:
             document = database.execute('SELECT id,content FROM documents').fetchone()
             assert b'synthetic receipt' not in bytes(document[1])
