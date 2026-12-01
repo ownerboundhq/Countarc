@@ -78,6 +78,9 @@ def payment_result(e):
 def outcome(kind,evidence):
     """Deterministic calculation. Exceptions are explicit, never imputed amounts."""
     try:
+        if kind=="supplier_bill":
+            from payables import outcome as bill_outcome
+            return bill_outcome(evidence)
         if kind=="shopify_settlement":
             from customer_shopify import outcome as shopify_outcome
             return shopify_outcome(evidence)
@@ -136,6 +139,8 @@ def discover(c,as_of):
     start=setting[0]
     provider=c.execute("SELECT provider FROM connections WHERE provider IN ('quickbooks','xero','wave')").fetchone()
     if provider and fresh(c,provider[0]) and exists(c,"accounting_evidence"):
+        from payables import goals as payable_goals
+        goals.update(payable_goals(c,provider[0],as_of))
         for id,body in c.execute("SELECT id,body FROM accounting_evidence WHERE kind='invoice' AND present=1"):
             # Current receivable snapshot covers open items even if issued before cutover.
             goals[("receivables","invoice",id)]=dict(invoice=json.loads(body),as_of=as_of.isoformat())
@@ -274,4 +279,5 @@ def overview(c):
             elif d["type"]=="pending_bank": pending+=1
             elif d["type"]=="payment_evidence_link": links+=1;linked[d["currency"]]+=d["amount_cents"]
     return dict(active=bool(p[0]),ai=bool(p[1]),counts=counts,aging={k:dict(v) for k,v in aging.items()},cash=dict(cash),followups=followups,journals=journals,pending=pending,links=links,linked=dict(linked))
+
 

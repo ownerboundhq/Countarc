@@ -36,7 +36,7 @@ def run():
         post('/app/documents', dict(kind='receipt', file=(io.BytesIO(b'%PDF-1.4 synthetic receipt'), 'receipt.pdf')))
         post('/app/memory', dict(note='Wholesale payment terms are 30 days.'))
         cycle()
-        for path in ['/app', '/app/work', '/app/documents', '/app/connections', '/app/settings', '/advanced']:
+        for path in ['/app', '/app/work', '/app/approvals', '/app/payables', '/app/documents', '/app/connections', '/app/settings', '/advanced']:
             response = client.get(path)
             assert response.status_code == 200, (path, response.status_code, response.data[:300])
         reports = client.get('/app/workpapers.json').json
@@ -59,3 +59,4 @@ def run():
 
 if __name__ == '__main__':
     run()
+
