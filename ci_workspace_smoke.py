@@ -30,8 +30,12 @@ def run():
             response = client.post(path, data=dict(csrf=csrf, **data))
             assert response.status_code == 302, (path, response.status_code, response.data[:200])
         assert client.post('/app/settings', data={}).status_code == 403
-        post('/app/settings', dict(name='Synthetic Business', year_end='12-31', start='2025-01-01'))
-        post('/app/activate', dict(active='yes'))
+        assert b'Tell us about your business' in client.get('/app').data
+        post('/app/setup', dict(action='business',name='Synthetic Business',country='CA',currency='CAD',business_type='retail',year_end='12-31',start='2025-01-01'))
+        assert b'Connect your software' in client.get('/app/setup').data
+        post('/app/setup',dict(action='next'))
+        assert b'Start your accountant' in client.get('/app/setup').data
+        post('/app/setup',dict(action='activate'))
         for source, raw, name in [('wave', WAVE, 'ledger.csv'), ('shopify', SHOP, 'orders.csv'), ('bank', OFX, 'bank.ofx')]:
             post('/app/import', dict(source=source, confirmed='yes', file=(io.BytesIO(raw), name)))
         post('/app/documents', dict(kind='receipt', file=(io.BytesIO(b'%PDF-1.4 synthetic receipt'), 'receipt.pdf')))

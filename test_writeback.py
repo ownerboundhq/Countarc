@@ -52,6 +52,15 @@ class WriteBackTests(unittest.TestCase):
             wb.process(c,lambda *_:self.fake);self.assertEqual(wb.status(c)[0]["state"],"uncertain")
             wb.process(c,lambda *_:self.fake);self.assertEqual(wb.status(c)[0]["state"],"verified")
             self.assertEqual(self.fake.calls,1)
+    def test_rejection_is_durable_and_never_posts(self):
+        self.prepare()
+        with cc.tenant(self.a) as c:
+            p=wb.candidates(c)[0]
+            wb.reject(c,p['id'],p['revision'])
+            wb.process(c,lambda *_:self.fake)
+            self.assertEqual(self.fake.calls,0)
+            self.assertEqual(wb.status(c)[0]['state'],'rejected')
+            self.assertEqual(wb.candidates(c),[])
     def test_duplicate_and_stale_approval_never_write(self):
         self.prepare()
         with cc.tenant(self.a) as c:
@@ -83,3 +92,4 @@ class WriteBackTests(unittest.TestCase):
                 self.assertTrue(url.startswith("https://sandbox-quickbooks.api.intuit.com/v3/company/123/journalentry?requestid="))
                 self.assertTrue(url.endswith(wb.request_id(row["id"])))
                 self.assertEqual(json.loads(body),json.loads(row["payload"]))
+

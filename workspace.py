@@ -25,6 +25,12 @@ def init(c):
     c.executescript('''CREATE TABLE IF NOT EXISTS business_profile(
       singleton INTEGER PRIMARY KEY CHECK(singleton=1),name TEXT NOT NULL,country TEXT NOT NULL,
       currency TEXT NOT NULL,year_end TEXT NOT NULL,updated REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS setup_progress(
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),step INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS business_details(
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),business_type TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS worker_success(
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),finished REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS business_memory(
       id TEXT PRIMARY KEY,note TEXT NOT NULL,created REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS documents(
@@ -60,7 +66,25 @@ def landing():
 def login():
     if session.get('owner'):
         return redirect('/app')
-    return render_template('login.html', configured=cc.configured('google'), csrf=session['csrf'])
+    from firebase_login import config
+    return render_template('login.html', configured=cc.configured('google'), firebase=config(), csrf=session['csrf'])
+
+
+@web.post('/login/firebase')
+def firebase_sign_in():
+    import secrets
+    from firebase_login import verify
+    from google.auth.exceptions import GoogleAuthError
+    try:
+        claims = verify(request.form.get('token'))
+    except (GoogleAuthError, ValueError, KeyError, TypeError):
+        flash('Sign-in could not be completed. Please try again.')
+        return redirect('/login')
+    user = cc.register_identity(claims)
+    session.clear()
+    session.update(owner=user, browser=secrets.token_urlsafe(32), csrf=secrets.token_urlsafe(32))
+    session.permanent = True
+    return redirect('/app')
 
 
 @web.get('/brand/<path:filename>')
@@ -73,13 +97,35 @@ def brand_asset(filename):
 def workspace(section='overview'):
     if not session.get('owner'):
         return redirect('/login')
-    if section not in ('overview', 'connections', 'documents', 'work', 'settings', 'approvals', 'payables', 'reports'):
+    if section not in ('overview', 'connections', 'documents', 'work', 'settings', 'approvals', 'payables', 'reports', 'setup'):
         abort(404)
     user = owner()
     with cc.lock(user), cc.tenant(user) as c:
         init(c)
         profile = c.execute('SELECT * FROM business_profile WHERE singleton=1').fetchone()
         permission = ca.permission(c)
+        progress = c.execute('SELECT step FROM setup_progress WHERE singleton=1').fetchone()
+        if section == 'setup' or (section == 'overview' and not (permission and permission[0]) and (not profile or (progress and progress[0] < 4))):
+            # Existing activated customers keep their workspace; new customers resume setup.
+            if permission and permission[0] and not progress:
+                return redirect('/app')
+            step = progress[0] if progress else (2 if profile else 1)
+            if step == 4:
+                return redirect('/app')
+            if not profile:
+                step = 1
+            states = dict(c.execute('SELECT provider,state FROM connections'))
+            pending = c.execute("SELECT choices,expires FROM pending_companies WHERE provider='xero'").fetchone()
+            choices = json.loads(pending[0]) if pending and pending[1] > time.time() else []
+            history = c.execute('SELECT start_date FROM customer_settings WHERE singleton=1').fetchone()
+            import customer_shopify as cs
+            return render_template('setup.html', section='setup', step=step, profile=dict(profile) if profile else None,
+                states=states, choices=choices, sources=fi.active(c), csrf=session['csrf'],
+                business_type=(c.execute('SELECT business_type FROM business_details WHERE singleton=1').fetchone() or ['retail'])[0],
+                providers={p:cc.configured(p) for p in cc.OAUTH}, shopify_configured=cs.configured(),
+                bank=bool(os.getenv('PLAID_CLIENT_ID') and os.getenv('PLAID_SECRET')),
+                ai_available=ai_available(), today=date.today().isoformat(),
+                start=history[0] if history else date.today().replace(day=1).isoformat())
         # Invalidate old work immediately if source evidence changed or went stale.
         if permission and permission[0]:
             goals = ca.discover(c, date.today())
@@ -93,6 +139,7 @@ def workspace(section='overview'):
         memory = [dict(r) for r in c.execute('SELECT id,note,created FROM business_memory ORDER BY created DESC')]
         history = c.execute('SELECT start_date FROM customer_settings WHERE singleton=1').fetchone()
         worker = c.execute('SELECT * FROM worker_status WHERE singleton=1').fetchone()
+        last_success = c.execute('SELECT finished FROM worker_success WHERE singleton=1').fetchone()
         sources = fi.active(c)
         reports = fi.reports(c)
         import payables
@@ -110,7 +157,70 @@ def workspace(section='overview'):
         memory=memory, start=history[0] if history else date.today().replace(day=1).isoformat(),
         today=date.today().isoformat(), csrf=session['csrf'], providers={p:cc.configured(p) for p in cc.OAUTH},
         shopify_configured=cs.configured(), ai_available=ai_available(), worker=dict(worker) if worker else None,
+        last_success=time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(last_success[0])) if last_success else None,
         sources=sources, reports=reports, maps=maps, payables=payable_summary, approvals=approvals, approval_history=approval_history, close_reports=close_reports)
+
+
+@web.post('/app/setup')
+def setup_action():
+    user = owner()
+    action = request.form.get('action')
+    with cc.lock(user), cc.tenant(user) as c:
+        init(c)
+        profile = c.execute('SELECT * FROM business_profile WHERE singleton=1').fetchone()
+        progress = c.execute('SELECT step FROM setup_progress WHERE singleton=1').fetchone()
+        permission = ca.permission(c)
+        if (progress and progress[0] == 4) or (permission and permission[0] and not progress):
+            return redirect('/app')
+        step = progress[0] if progress else (2 if profile else 1)
+        if action == 'business' and step == 1:
+            name = request.form.get('name', '').strip()
+            if not 1 <= len(name) <= 160 or any(ord(ch) < 32 for ch in name):
+                flash('Please enter your business name.')
+                return redirect('/app/setup')
+            try:
+                year_end = request.form['year_end']
+                date.fromisoformat('2000-' + year_end)
+                start = date.fromisoformat(request.form['start'])
+                business_type = request.form['business_type']
+                if (start > date.today() or request.form.get('country') != 'CA'
+                    or request.form.get('currency') != 'CAD'
+                    or business_type not in ('retail','wholesale','services','manufacturing','other')):
+                    raise ValueError()
+            except (KeyError, ValueError):
+                flash('Check your business details and dates. This beta supports Canada and CAD.')
+                return redirect('/app/setup')
+            c.execute('INSERT OR REPLACE INTO business_profile VALUES(1,?,?,?,?,?)',
+                      (name, 'CA', 'CAD', year_end, time.time()))
+            c.execute('INSERT OR REPLACE INTO business_details VALUES(1,?)', (business_type,))
+            c.execute('INSERT OR REPLACE INTO customer_settings VALUES(1,?)', (start.isoformat(),))
+            step = 2
+        elif action == 'back' and step in (2, 3):
+            step -= 1
+        elif action == 'next' and profile and step == 2:
+            step = 3
+        elif action == 'activate' and profile and step == 3:
+            history = c.execute('SELECT start_date FROM customer_settings WHERE singleton=1').fetchone()
+            if not history:
+                return redirect('/app/setup')
+            start = date.fromisoformat(history[0])
+            ai = request.form.get('ai') == 'yes'
+            if ai and not ai_available():
+                flash('AI is not available yet. You can still start your accountant.')
+                return redirect('/app/setup')
+            c.execute('INSERT OR REPLACE INTO customer_settings VALUES(1,?)', (start.isoformat(),))
+            c.execute("UPDATE connections SET next_at=0 WHERE state IN ('ready','retry','queued')")
+            ca.configure(c, True, ai)
+            queue(c)
+            step = 4
+        else:
+            return redirect('/app/setup')
+        c.execute('INSERT OR REPLACE INTO setup_progress VALUES(1,?)', (step,))
+        c.commit()
+    if step == 4:
+        flash('Your accountant is active. We will review available records and show the results here.')
+        return redirect('/app')
+    return redirect('/app/setup')
 
 
 @web.post('/app/settings')

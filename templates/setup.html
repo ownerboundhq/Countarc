@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{csrf}}">{% endmacro %}
+{% block content %}
+<section class="card" style="max-width:700px;margin:24px auto">
+<p class="eyebrow">STEP {{step}} OF 3</p>
+{% if step==1 %}
+<h1>Tell us about your business.</h1>
+<form method="post" action="/app/setup">{{token()}}
+<label>Business name<input name="name" autocomplete="organization" maxlength="160" value="{{profile.name if profile else ''}}" required></label>
+<label>Country<select name="country"><option value="CA">Canada</option></select></label>
+<label>Currency<select name="currency"><option value="CAD">Canadian dollar (CAD)</option></select></label>
+<p class="muted">The beta currently supports Canadian businesses using CAD.</p>
+<label>Business type<select name="business_type">{% for value,label in [('retail','Retail / ecommerce'),('wholesale','Wholesale'),('services','Services'),('manufacturing','Manufacturing'),('other','Other')] %}<option value="{{value}}" {% if business_type==value %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
+<label>Financial year-end (month-day)<input name="year_end" value="{{profile.year_end if profile and profile.year_end else '12-31'}}" pattern="[0-9]{2}-[0-9]{2}" placeholder="12-31" required></label>
+<label>Start reviewing records from<input type="date" name="start" value="{{start}}" max="{{today}}" required></label>
+<button name="action" value="business">Continue</button></form>
+{% elif step==2 %}
+<h1>Connect your software.</h1><p>Sign in with your provider. Your password stays with them.</p>
+{% for p,label in [('wave','Wave'),('quickbooks','QuickBooks'),('xero','Xero')] %}
+<section class="card"><h2>{{label}}</h2><p>{{states.get(p,'Not connected')|replace('_',' ')|title}}</p>
+{% if providers[p] %}<form method="post" action="/oauth/{{p}}/start">{{token()}}<button>Connect {{label}}</button></form>{% else %}<p>Online connection unavailable. You can upload supported records after setup.</p>{% endif %}</section>{% endfor %}
+{% if choices %}<form method="post" action="/choose-xero">{{token()}}<label>Choose your Xero business<select name="company" required>{% for c in choices %}<option value="{{c.id}}">{{c.name}}</option>{% endfor %}</select></label><button>Confirm business</button></form>{% endif %}
+<section class="card"><h2>Shopify</h2><p>{{states.get('shopify','Not connected')|title}}</p>
+{% if shopify_configured %}<form method="post" action="/shopify/start">{{token()}}<label>Store address<input name="shop" placeholder="your-store.myshopify.com" required></label><button>Connect Shopify</button></form>{% else %}<p>Upload your Shopify order export after setup.</p>{% endif %}</section>
+<section class="card"><h2>Banking</h2>{% if bank %}<button id="bank">Connect bank</button>{% endif %}<p id="bank-status" role="status">{% if not bank %}Upload a bank OFX or QFX statement after setup.{% endif %}</p></section>
+<p>You can add connections later. Supported file imports are available in Documents.</p>
+<form method="post" action="/app/setup">{{token()}}<button name="action" value="next">Continue</button> <button class="quiet" name="action" value="back">Back</button></form>
+{% if bank %}<script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script><script>
+const csrf={{csrf|tojson}},btn=document.getElementById('bank'),statusEl=document.getElementById('bank-status');
+async function post(path,data){const r=await fetch(path,{method:'POST',body:new URLSearchParams({...data,csrf})});if(!r.ok)throw Error();return r.json()}
+btn.onclick=async()=>{btn.disabled=true;try{const t=await post('/bank/link',{});Plaid.create({token:t.link_token,onSuccess:async(public_token)=>{try{await post('/bank/exchange',{public_token});location.reload()}catch(e){statusEl.textContent='Connection failed. Try again.';btn.disabled=false}},onExit:()=>{btn.disabled=false}}).open()}catch(e){statusEl.textContent='Bank connection unavailable. You can upload a statement after setup.';btn.disabled=false}};
+</script>{% endif %}
+{% else %}
+<h1>Start your accountant.</h1><p>{{profile.name}} · Review from {{start}}</p>
+<p>Countarc will retrieve available records, review them, and show completed work and issues needing attention.</p>
+{% if not states and not sources %}<p class="notice">No records connected yet. Upload supported files after activation to begin.</p>{% endif %}
+<form method="post" action="/app/setup">{{token()}}
+{% if ai_available %}<label class="check"><input type="checkbox" name="ai" value="yes">Allow AI investigation of accounting issues.</label>{% endif %}
+<p>By starting, you authorize ongoing review and local accounting work. Countarc will not move money, file taxes, or change live books. You can pause it at any time.</p>
+<button name="action" value="activate">Start my accountant</button> <button class="quiet" name="action" value="back">Back</button></form>
+{% endif %}
+<p class="muted">Your progress is saved.</p></section>
+{% endblock %}
