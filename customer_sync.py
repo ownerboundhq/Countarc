@@ -72,6 +72,8 @@ def cycle():
                 # Never discard a new request submitted while this cycle was running.
                 if not failed:
                     c.execute('DELETE FROM work_requests WHERE requested<=?',(began,))
+                    if status not in ('paused','inactive'):
+                        c.execute('INSERT OR REPLACE INTO worker_success VALUES(1,?)',(time.time(),))
             result['failed' if failed else 'completed']+=1
         except Exception as exc:
             failed=True

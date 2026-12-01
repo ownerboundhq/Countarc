@@ -34,7 +34,7 @@ class Database:
         if not re.fullmatch(r"countarc_(registry|[a-f0-9]{48})", schema):
             raise ValueError("Invalid workspace schema")
         self.schema = schema
-        self.raw = psycopg.connect(os.environ['DATABASE_URL'], autocommit=True, row_factory=rows)
+        self.raw = psycopg.connect(os.environ['DATABASE_URL'], connect_timeout=10, autocommit=True, row_factory=rows)
         self.columns = {}
         self.raw.execute('SELECT pg_advisory_lock(%s)', (lock_key('schema:' + schema),))
         try:
@@ -116,9 +116,10 @@ def lock_key(value):
 @contextmanager
 def lock(owner):
     import psycopg
-    with psycopg.connect(os.environ['DATABASE_URL'], autocommit=True) as connection:
+    with psycopg.connect(os.environ['DATABASE_URL'], connect_timeout=10, autocommit=True) as connection:
         connection.execute('SELECT pg_advisory_lock(%s)', (lock_key('tenant:' + owner),))
         try:
             yield
         finally:
             connection.execute('SELECT pg_advisory_unlock(%s)', (lock_key('tenant:' + owner),))
+

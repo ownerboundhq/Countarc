@@ -4,11 +4,12 @@
 <p>Review the exact action and supporting evidence before authorizing it.</p>
 {% for item in approvals %}
 <section class="card"><h2>Record an expense in QuickBooks sandbox</h2>
-<p><strong>{{item.currency}} {{'%.2f'|format(item.cents/100)}}</strong> � {{item.date}}</p>
+<p><strong>{{item.currency}} {{'%.2f'|format(item.cents/100)}}</strong> · {{item.date}}</p>
 <dl><dt>Bank account</dt><dd>{{item.bank}}</dd><dt>Expense account</dt><dd>{{item.expense}}</dd><dt>Source transaction</dt><dd>{{item.source}}</dd><dt>QuickBooks test company</dt><dd>{{item.company}}</dd></dl>
 <form method="post" action="/posting/approve"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{item.id}}"><input type="hidden" name="revision" value="{{item.revision}}">
 <label class="check"><input type="checkbox" name="confirmed" value="yes" required>I checked this expense is not already recorded and authorize this exact entry in the test company.</label><button>Approve entry</button></form>
+<form method="post" action="/posting/reject"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{item.id}}"><input type="hidden" name="revision" value="{{item.revision}}"><button class="quiet">Reject entry</button></form>
 </section>{% else %}<section class="card"><h2>No entries awaiting approval</h2><p>Supported entries appear here after the accountant verifies the evidence. Live financial posting is not enabled.</p></section>{% endfor %}
 <section class="card"><h2>Decision history</h2>{% for action in approval_history %}<div class="row"><div><strong>{{action.state|replace('_',' ')|title}}</strong><p>{{action.detail}}</p>{% if action.external_id %}<small>Provider record: {{action.external_id}}</small>{% endif %}</div>{% if action.state=='approved' %}<form method="post" action="/posting/cancel"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{action.id}}"><button class="quiet">Cancel entry</button></form>{% endif %}</div>{% else %}<p>No posting decisions yet.</p>{% endfor %}</section>
-<p><a href="/app/work">Review accounting exceptions</a> � <a href="/advanced">Account mappings and recurring expense rules</a></p>
+<p><a href="/app/work">Review accounting exceptions</a> · <a href="/advanced">Account mappings and recurring expense rules</a></p>
 {% endblock %}
