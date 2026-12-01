@@ -268,6 +268,10 @@ def historical(c,adapter,start):
     return f"{len(rows)} historical source records; full ledger coverage unverified"
 def tick(owner):
     with lock(owner),tenant(owner) as c:
+        from customer_accountant import permission
+        p=permission(c)
+        if os.getenv('COUNTARC_WORKER_PAUSED')=='yes' or (p and not p[0]):
+            return 'paused'
         settings=c.execute("SELECT start_date FROM customer_settings WHERE singleton=1").fetchone()
         for row in c.execute("SELECT * FROM connections WHERE state IN ('queued','retry','ready') AND next_at<=?",(time.time(),)).fetchall():
             provider=row["provider"]
@@ -292,9 +296,14 @@ def tick(owner):
         run_accountant(c)
         from writeback import process
         process(c)
+        from coordinator import status
+        coordinator_state=status(c)
+        if coordinator_state and coordinator_state['state']=='retry': return 'needs_attention'
+        return 'needs_attention' if c.execute("SELECT 1 FROM connections WHERE state='retry'").fetchone() else 'idle'
 def pause(owner,provider):
     with lock(owner),tenant(owner) as c:
         with c:
             c.execute("UPDATE connections SET state='paused' WHERE provider=?",(provider,))
             c.execute("INSERT INTO connection_audit(provider,action,at) VALUES(?,'paused',?)",(provider,time.time()))
+
 

@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block content %}
+<p class="eyebrow">Supplier bills</p><h1>What needs paying.</h1>
+<p>Balances and due dates from retrieved QuickBooks or Xero bills. Coverage follows your history start date. Countarc does not move money.</p>
+{% for currency,totals in payables.totals.items() %}<section class="card"><h2>{{currency}}</h2><div class="grid">{% for key,label in [('overdue','Overdue'),('due_within_7_days','Due in seven days'),('later','Due later')] %}<div><p>{{label}}</p><strong>{{'%.2f'|format(totals.get(key,0)/100)}}</strong></div>{% endfor %}</div></section>{% endfor %}
+{% if payables.duplicates %}<p class="notice">{{payables.duplicates|length}} repeated supplier invoice reference(s) need review before payment. A repeated reference is a possible duplicate, not proof of one.</p>{% endif %}
+<section class="card"><div class="table-scroll"><table><thead><tr><th>Invoice reference</th><th>Due</th><th>Balance</th><th>Status</th></tr></thead><tbody>{% for bill in payables.bills %}<tr><td>{{bill.reference or 'No reference supplied'}}</td><td>{{bill.due_date}}</td><td>{{bill.currency}} {{'%.2f'|format(bill.balance_cents/100)}}</td><td>{{bill.bucket|replace('_',' ')|title}}</td></tr>{% else %}<tr><td colspan="4">Bills appear after current source records are retrieved and checked.</td></tr>{% endfor %}</tbody></table></div><p><small>Provider balances do not establish bank payment matching or eligibility for input tax credits.</small></p></section>
+{% endblock %}

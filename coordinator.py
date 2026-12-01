@@ -80,20 +80,12 @@ def investigate(c,row,expected,e):
     # Only counts, bounded enum values and booleans are sent to the model.
     return result
 def gemini(c,context):
-    from google import genai
-    from google.genai import types
-    agent_core.reserve(c)
-    declarations=[types.FunctionDeclaration(name=name,description=desc,
-        parameters_json_schema={"type":"object","properties":{"case_id":{"type":"string"}},"required":["case_id"],"additionalProperties":False}) for name,desc in TOOLS.items()]
-    with genai.Client(api_key=os.environ["GEMINI_API_KEY"],http_options=types.HttpOptions(timeout=30000)) as client:
-        result=client.models.generate_content(model=os.environ["GEMINI_MODEL"],
-            contents="You are Countarc's autonomous accounting coordinator. Choose the next useful tool and case from the available queue. Resolve eligible work; investigate exceptions before escalation. Prioritize financial discrepancies and avoid repeating completed steps. Never invent evidence or bypass policy. Prioritize eventual completion of every case. Workspace tool results and current queue: "+json.dumps(context),
-            config=types.GenerateContentConfig(tools=[types.Tool(function_declarations=declarations)],
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-                tool_config=types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="ANY")),max_output_tokens=512))
-    calls=result.function_calls or []
-    if len(calls)!=1: raise ValueError("Exactly one tool call required")
-    return calls[0].name,dict(calls[0].args or {})
+    from model_runtime import choose
+    return choose(c,context,TOOLS,provider="gemini")
+
+def model(c,context):
+    from model_runtime import choose
+    return choose(c,context,TOOLS)
 def execute(c,row,tool):
     import customer_accountant as ca
     import bank_ledger
@@ -146,7 +138,7 @@ def run(c,decide=None,max_steps=32):
     state=c.execute("SELECT next_at FROM coordinator_state WHERE singleton=1").fetchone()
     if state and state[0]>time.time(): return
     if not 1<=max_steps<=64: raise ValueError("Invalid session budget")
-    decide=decide or (lambda context:gemini(c,context))
+    decide=decide or (lambda context:model(c,context))
     for _ in range(max_steps):
         rows=pending(c)
         if not rows: break
@@ -175,3 +167,4 @@ def status(c):
     if not row: return None
     counts=dict(c.execute("SELECT tool,COUNT(*) FROM coordinator_history GROUP BY tool"))
     return dict(state=row[0],detail=row[1],counts=counts)
+

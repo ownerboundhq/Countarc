@@ -42,7 +42,8 @@ def queue(c):
 
 
 def ai_available():
-    return bool(os.getenv('GEMINI_API_KEY') and os.getenv('GEMINI_MODEL') and os.getenv('COUNTARC_AI_CONSENT') == 'yes' and os.getenv('COUNTARC_AI_DAILY_CALLS'))
+    from model_runtime import available
+    return available()
 
 
 @web.get('/')
@@ -72,7 +73,7 @@ def brand_asset(filename):
 def workspace(section='overview'):
     if not session.get('owner'):
         return redirect('/login')
-    if section not in ('overview', 'connections', 'documents', 'work', 'settings'):
+    if section not in ('overview', 'connections', 'documents', 'work', 'settings', 'approvals', 'payables', 'reports'):
         abort(404)
     user = owner()
     with cc.lock(user), cc.tenant(user) as c:
@@ -94,14 +95,22 @@ def workspace(section='overview'):
         worker = c.execute('SELECT * FROM worker_status WHERE singleton=1').fetchone()
         sources = fi.active(c)
         reports = fi.reports(c)
+        import payables
+        payable_summary = payables.summary(c)
+        import writeback
+        approvals = writeback.candidates(c)
+        approval_history = writeback.status(c)
+        import month_close
+        close_reports = month_close.reports(c)
         maps = dict(c.execute('SELECT source,account FROM file_bank_map')) if ca.exists(c, 'file_bank_map') else {}
     import customer_shopify as cs
-    return render_template('workspace.html', section=section, profile=dict(profile) if profile else None,
+    page = {'approvals':'approvals.html','payables':'payables.html','reports':'reports.html'}.get(section,'workspace.html')
+    return render_template(page, section=section, profile=dict(profile) if profile else None,
         summary=summary, connections=connections, syncs=syncs, work=work, documents=documents,
         memory=memory, start=history[0] if history else date.today().replace(day=1).isoformat(),
         today=date.today().isoformat(), csrf=session['csrf'], providers={p:cc.configured(p) for p in cc.OAUTH},
         shopify_configured=cs.configured(), ai_available=ai_available(), worker=dict(worker) if worker else None,
-        sources=sources, reports=reports, maps=maps)
+        sources=sources, reports=reports, maps=maps, payables=payable_summary, approvals=approvals, approval_history=approval_history, close_reports=close_reports)
 
 
 @web.post('/app/settings')
@@ -252,5 +261,6 @@ def scheduled_cycle():
     except ValueError:
         abort(403)
     from customer_sync import cycle
-    cycle()
-    return jsonify(status='completed')
+    result = cycle()
+    return jsonify(result), (503 if result['failed'] else 200)
+

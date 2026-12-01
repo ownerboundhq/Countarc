@@ -1,5 +1,40 @@
 # Hosted Countarc runtime
 
+## Runtime additions (2026-11-30)
+
+Customer cycles now use a persistent registry queue with expiring claims,
+15-minute healthy intervals and bounded failure backoff. A new workspace request
+wakes a healthy tenant; failed tenants retain backoff. Requests created during a
+cycle survive its completion. Set `COUNTARC_WORKER_PAUSED=yes` to stop all cycles.
+Customer pause stops retrieval, reasoning and posting on the next tenant cycle.
+An already running provider request is not cancelled. `/internal/cycle` returns
+failure counts and HTTP 503 on failed tenant work rather than unconditional success.
+
+The hosted coordinator supports `COUNTARC_AI_PROVIDER=gemini|openai` (Gemini default).
+OpenAI uses `OPENAI_API_KEY` and `OPENAI_MODEL`; Gemini retains its existing settings.
+Both require `COUNTARC_AI_RATES_CAD`, a JSON object keyed by `provider:model`, with
+positive `input` and `output` CAD rates per million tokens. Review current provider
+pricing and include exchange-rate/tax margin before configuring these rates.
+Missing rates disable AI activation rather than permit unpriced requests.
+`COUNTARC_AI_MONTHLY_CAD` defaults to 2 and must not exceed 10. The allowance is
+shared by all customers; conservative reservations persist across crashes and
+unknown provider outcomes. Valid usage settles reservations. A usage overrun
+stops further requests until operator review. Input and output are bounded, and
+daily call ceilings remain enforced. These are application-level model controls,
+not a guarantee covering cloud, storage or bank-provider charges. No live model
+request or monetary billing verification has been performed.
+
+`/app/approvals` exposes existing exact QuickBooks sandbox posting approvals and
+cancellation. Production posting remains disabled. `/app/payables` shows current
+retrieved QuickBooks/Xero supplier balances, due dates and possible duplicate
+references. Historical cutover limits coverage; these are not verified payments
+or tax-credit determinations. Wave bill retrieval is not implemented.
+
+`/app/reports` renders existing close-engine profit/loss, balance sheet and trial
+balance workpapers, with source differences and provisional labels. The integrated
+workspace smoke check now exercises a known close through import, worker execution,
+HTML report rendering and JSON download on both SQLite and PostgreSQL.
+
 `Dockerfile.cloud` runs the customer application on Cloud Run's `PORT`. The original Dockerfile retains the local demo for existing users and regression checks. Production startup rejects a missing persistent database URL.
 
 Required environment:
@@ -24,3 +59,4 @@ Deployment workflow is disabled until `COUNTARC_DEPLOY_APPROVED=yes` is set. It 
 Once hosting, login and callbacks are exercised, set `app-config.js` to the verified HTTPS origin and publish it with the marketing site. The hosted copy uses its own origin automatically. GitHub Pages retains the local beta links until a real application URL is supplied.
 
 Known limits: no live deployment or provider/AI verification is implied by CI. Wave production posting, complete AP automation, inventory/COGS, finalized statements/tax/year-end, and document extraction are not completed by this change. Existing supported workpapers and sandbox posting controls are retained.
+

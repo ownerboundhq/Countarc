@@ -89,7 +89,7 @@ class CoordinatorTests(unittest.TestCase):
         with cc.tenant(self.a) as c:
             co.init(c)
             fake=types.SimpleNamespace(function_calls=[types.SimpleNamespace(name="inspect_case",args={"case_id":"opaque"})])
-            with patch.dict(os.environ,dict(COUNTARC_AI_CONSENT="yes",COUNTARC_AI_DAILY_CALLS="2",GEMINI_API_KEY="fake",GEMINI_MODEL="fake")),patch.object(genai,"Client") as client:
+            with patch.dict(os.environ,dict(COUNTARC_AI_CONSENT="yes",COUNTARC_AI_DAILY_CALLS="2",GEMINI_API_KEY="fake",GEMINI_MODEL="fake",COUNTARC_AI_RATES_CAD='{"gemini:fake":{"input":1,"output":2}}')),patch.object(genai,"Client") as client:
                 mock=client.return_value.__enter__.return_value
                 mock.models.generate_content.return_value=fake
                 self.assertEqual(co.gemini(c,dict(queue=[])),("inspect_case",{"case_id":"opaque"}))
@@ -99,3 +99,4 @@ class CoordinatorTests(unittest.TestCase):
                 mock.models.generate_content.return_value=types.SimpleNamespace(function_calls=[])
                 with self.assertRaises(ValueError): co.gemini(c,dict(queue=[]))
                 with self.assertRaises(RuntimeError): co.gemini(c,dict(queue=[]))
+

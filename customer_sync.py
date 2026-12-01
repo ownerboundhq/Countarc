@@ -1,23 +1,94 @@
-"""Run a private connectivity worker. No live payment or journal mutations."""
+"""Durable, bounded customer cycles; progress survives worker restarts."""
+import os
 import time
+import uuid
 import customer_connections as cc
+
+
+def init(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS worker_queue(
+      owner TEXT PRIMARY KEY,next_at REAL NOT NULL,lease_until REAL NOT NULL,
+      lease_id TEXT,attempts INTEGER NOT NULL,last_error TEXT)""")
+    c.commit()
+
+
+def claim(owner, requested):
+    with cc.registry() as c:
+        init(c)
+        c.execute('BEGIN IMMEDIATE')
+        c.execute('INSERT OR IGNORE INTO worker_queue VALUES(?,0,0,NULL,0,NULL)', (owner,))
+        now = time.time()
+        token = uuid.uuid4().hex
+        row = c.execute('SELECT next_at,lease_until,attempts FROM worker_queue WHERE owner=?', (owner,)).fetchone()
+        if row[1] > now or (row[0] > now and (not requested or row[2]>0)):
+            return None
+        c.execute('UPDATE worker_queue SET lease_until=?,lease_id=? WHERE owner=?', (now+900,token,owner))
+        return token
+
+
+def finish(owner, token, failed):
+    with cc.registry() as c:
+        c.execute('BEGIN IMMEDIATE')
+        row = c.execute('SELECT attempts FROM worker_queue WHERE owner=? AND lease_id=?', (owner,token)).fetchone()
+        if not row:
+            return
+        attempts = row[0]+1 if failed else 0
+        delay = min(3600,60*2**min(attempts,6)) if failed else 900
+        c.execute('UPDATE worker_queue SET next_at=?,lease_until=0,lease_id=NULL,attempts=?,last_error=? WHERE owner=? AND lease_id=?',
+            (time.time()+delay,attempts,'cycle_failed' if failed else None,owner,token))
+
+
 def cycle():
-    with cc.registry() as c: owners=[r[0] for r in c.execute("SELECT id FROM customers")]
+    result = dict(status='completed',completed=0,failed=0,skipped=0)
+    if os.getenv('COUNTARC_WORKER_PAUSED') == 'yes':
+        return dict(result,status='paused')
+    started = time.monotonic()
+    with cc.registry() as c:
+        init(c)
+        owners = [r[0] for r in c.execute("""SELECT c.id FROM customers c
+          LEFT JOIN worker_queue q ON q.owner=c.id
+          ORDER BY COALESCE(q.next_at,0),c.id""")]
     for owner in owners:
+        if time.monotonic()-started > 180:
+            result['status']='remaining_work_queued'
+            break
+        from workspace import init as workspace_init
+        with cc.lock(owner),cc.tenant(owner) as c:
+            workspace_init(c)
+            request=c.execute('SELECT requested FROM work_requests WHERE singleton=1').fetchone()
+        token=claim(owner,bool(request))
+        if token is None:
+            result['skipped']+=1
+            continue
+        began=time.time()
+        failed=False
         try:
-            from workspace import init
             with cc.lock(owner),cc.tenant(owner) as c:
-                init(c)
-                c.execute("INSERT OR REPLACE INTO worker_status VALUES(1,?,NULL,'working')",(time.time(),))
-            cc.tick(owner)
+                c.execute("INSERT OR REPLACE INTO worker_status VALUES(1,?,NULL,'working')",(began,))
+            status=cc.tick(owner)
+            failed=status=='needs_attention'
             with cc.lock(owner),cc.tenant(owner) as c:
-                c.execute("UPDATE worker_status SET finished=?,state='idle' WHERE singleton=1",(time.time(),))
-                c.execute("DELETE FROM work_requests")
-        except Exception as e:
-            print("Customer sync failed:",type(e).__name__,flush=True)
+                c.execute("UPDATE worker_status SET finished=?,state=? WHERE singleton=1",(time.time(),status or 'idle'))
+                # Never discard a new request submitted while this cycle was running.
+                if not failed:
+                    c.execute('DELETE FROM work_requests WHERE requested<=?',(began,))
+            result['failed' if failed else 'completed']+=1
+        except Exception as exc:
+            failed=True
+            result['failed']+=1
+            print('Customer cycle failed:',type(exc).__name__,flush=True)
             with cc.lock(owner),cc.tenant(owner) as c:
                 c.execute("UPDATE worker_status SET finished=?,state='needs_attention' WHERE singleton=1",(time.time(),))
-if __name__=="__main__":
+        finally:
+            finish(owner,token,failed)
+    if result['failed']:
+        result['status']='needs_attention'
+    return result
+
+
+if __name__=='__main__':
     while True:
-        cycle();time.sleep(30)
+        cycle()
+        time.sleep(30)
+
 

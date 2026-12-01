@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block content %}
+<p class="eyebrow">Financial position</p><h1>Financial reports.</h1>
+<p>Workpapers calculated from your imported ledger and opening and closing balances. These remain provisional until completeness and outstanding exceptions are resolved.</p>
+{% for r in close_reports|reverse %}<section class="card"><h2>{{r.month}} � {{r.status|replace('_',' ')|title}}</h2>
+{% if r.status!='awaiting_accountant' %}
+<h3>Profit and loss � {{r.currency}}</h3><div class="row"><span>Income</span><strong>{{'%.2f'|format(r.income/100)}}</strong></div><div class="row"><span>Expenses</span><strong>{{'%.2f'|format(r.expense/100)}}</strong></div><div class="row"><span>Profit / loss</span><strong>{{'%.2f'|format(r.profit/100)}}</strong></div>
+<h3>Balance sheet � {{r.currency}}</h3><div class="row"><span>Assets</span><strong>{{'%.2f'|format(r.assets/100)}}</strong></div><div class="row"><span>Liabilities</span><strong>{{'%.2f'|format(r.liabilities/100)}}</strong></div><div class="row"><span>Equity including cumulative earnings</span><strong>{{'%.2f'|format(r.equity_including_cumulative_earnings/100)}}</strong></div>
+<details><summary>Trial balance and account movements</summary><div class="table-scroll"><table><thead><tr><th>Account</th><th>Opening</th><th>Movement</th><th>Computed closing</th><th>Reported closing</th></tr></thead><tbody>{% for a in r.accounts %}<tr><td>{{a.name}}</td><td>{{'%.2f'|format(a.opening/100)}}</td><td>{{'%.2f'|format(a.movement/100)}}</td><td>{{'%.2f'|format(a.computed/100)}}</td><td>{{'%.2f'|format(a.reported/100)}}</td></tr>{% endfor %}</tbody></table></div><p><small>Debit-positive signed balances. Negative amounts represent credit balances.</small></p></details>
+{% for issue in r.issues %}<p class="notice">{{issue.code|replace('_',' ')|title}}{% if issue.account %} � {{issue.account}}{% endif %}{% if issue.difference is defined %} � {{r.currency}} {{'%.2f'|format(issue.difference/100)}}{% endif %}</p>{% endfor %}
+<a href="/close/{{r.month}}.json">Download supporting workpaper</a>
+{% endif %}</section>{% else %}<section class="card"><h2>Add month-end evidence</h2><p>Import the account balances and journal lines for a completed month to prepare these reports.</p><a class="button" href="/advanced">Add close evidence</a></section>{% endfor %}
+{% endblock %}
