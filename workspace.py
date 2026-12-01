@@ -42,7 +42,8 @@ def queue(c):
 
 
 def ai_available():
-    return bool(os.getenv('GEMINI_API_KEY') and os.getenv('GEMINI_MODEL') and os.getenv('COUNTARC_AI_CONSENT') == 'yes' and os.getenv('COUNTARC_AI_DAILY_CALLS'))
+    from model_runtime import available
+    return available()
 
 
 @web.get('/')
@@ -252,5 +253,6 @@ def scheduled_cycle():
     except ValueError:
         abort(403)
     from customer_sync import cycle
-    cycle()
-    return jsonify(status='completed')
+    result = cycle()
+    return jsonify(result), (503 if result['failed'] else 200)
+
