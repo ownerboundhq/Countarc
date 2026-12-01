@@ -39,7 +39,13 @@ class GuidedSetup(unittest.TestCase):
     def test_csrf_and_unauthenticated_activation(self):
         self.assertEqual(self.client.post('/app/setup',data={'action':'activate'}).status_code,403)
         with self.client.session_transaction() as s:s.pop('owner')
-        self.assertEqual(self.client.post('/app/setup',data={'action':'activate','csrf':self.csrf}).status_code,401)
+        result=self.client.post('/app/setup',data={'action':'activate','csrf':self.csrf})
+        self.assertEqual(result.status_code,302)
+        self.assertEqual(result.location,'/login')
+        with cc.tenant(self.user) as c:
+            from workspace import init
+            init(c)
+            self.assertIsNone(c.execute('SELECT requested FROM work_requests').fetchone())
     def test_readiness_does_not_report_missing_dependencies_as_healthy(self):
         with patch('firebase_login.config',return_value=None),patch.object(cc,'configured',return_value=False):
             self.assertEqual(self.client.get('/readyz').status_code,503)
@@ -49,3 +55,4 @@ class GuidedSetup(unittest.TestCase):
                 result=self.client.get('/readyz')
                 self.assertEqual(result.status_code,503)
                 self.assertNotIn(b'secret connection text',result.data)
+
