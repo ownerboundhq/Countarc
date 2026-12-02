@@ -1,5 +1,13 @@
 # Countarc — engineering completion handoff
 
+## Live activation checkpoint (2026-12-01)
+
+- Baseline main `0e1991d6`. GitHub accounting tests succeeded in run 46781468453. Deployment run 46781715423 skipped the deploy job before its first step. The Pages copy of app-config.js still has an empty hosted origin.
+- Branch commit `71923a833f9b6cda868899f7f7cbcde32e654d7c` stages Cloud Run revisions at zero default traffic, verifies the tagged revision's health and readiness, then promotes the exact revision. YAML and Bash syntax passed locally. Cloud execution remains unverified.
+- Cloud Console returned Site Unavailable in the remote browser, the connected-browser route requires an originating browser context, and the workspace has no configured Cloud CLI access. GitHub source writes work. The skip is consistent with the deploy approval variable being unset or unequal to yes after CI success. Its actual value and the inventory of provisioned Cloud resources are unverified.
+- Next, use an authenticated Google Cloud session to inventory existing Run services, database, Artifact Registry, secrets and scheduler in credible-petal-r8f9p. Verify total beta costs against C$10/month before enabling the workflow. Configure the existing GitHub environment and identity only after confirming its target resources. Once readiness and real signup pass, validate provider reads for Designated Drinks, a budgeted live model call and a scheduler-driven cycle, then publish the verified hosted origin.
+- No cloud resources were changed, no spend was initiated and no Designated Drinks financial records were accessed in this session. Actual hosted onboarding, provider connectivity, live model reasoning, unattended accounting and provider write-back remain unverified. This checkpoint supplements the original requirements and coverage gaps below.
+
 ## Integrated workspace update (2026-11-29)
 PR #5 is merged as `00deeb5e5ca9910777c88134f765a8abdf3358d8`. The customer workspace now connects onboarding, statement imports, encrypted documents, business memory, existing accounting workflows and Google OAuth routes. `Dockerfile.cloud` and `hosted.py` serve the actual application; `cloud_database.py` supports persistent PostgreSQL customer schemas and database locks. Explicit last-successful source timestamps replace scheduling-based freshness, and nullable Shopify payout references are handled.
 
