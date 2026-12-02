@@ -34,6 +34,17 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(worker.cycle()['status'],'paused')
             tick.assert_not_called()
 
+    def test_newly_authorized_source_wakes_healthy_worker(self):
+        for owner in (self.a,self.b):
+            worker.finish(owner,worker.claim(owner,False),False)
+        with cc.tenant(self.a) as c:
+            cc.save_connection(c,'wave','fixture-company',{'access_token':'fixture'},0)
+        with patch.object(cc,'tick',return_value='idle') as tick:
+            result=worker.cycle()
+        self.assertEqual(result['completed'],1)
+        self.assertEqual(result['skipped'],1)
+        tick.assert_called_once_with(self.a)
+
     def test_claim_failure_does_not_stop_other_customers(self):
         real_claim=worker.claim
         def claim(owner,requested):
