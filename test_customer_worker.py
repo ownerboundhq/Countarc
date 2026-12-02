@@ -33,3 +33,16 @@ class WorkerTests(unittest.TestCase):
         with patch.dict(os.environ,COUNTARC_WORKER_PAUSED='yes'),patch.object(cc,'tick') as tick:
             self.assertEqual(worker.cycle()['status'],'paused')
             tick.assert_not_called()
+
+    def test_claim_failure_does_not_stop_other_customers(self):
+        real_claim=worker.claim
+        def claim(owner,requested):
+            if owner==self.a:
+                raise RuntimeError('fixture registry error')
+            return real_claim(owner,requested)
+        with patch.object(worker,'claim',side_effect=claim),patch.object(cc,'tick',return_value='inactive') as tick:
+            result=worker.cycle()
+        self.assertEqual(result['failed'],1)
+        self.assertEqual(result['completed'],1)
+        self.assertEqual(result['status'],'needs_attention')
+        tick.assert_called_once_with(self.b)
