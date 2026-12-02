@@ -59,7 +59,13 @@ def cycle():
             with cc.lock(owner),cc.tenant(owner) as c:
                 workspace_init(c)
                 request=c.execute('SELECT requested FROM work_requests WHERE singleton=1').fetchone()
-            token=claim(owner,bool(request))
+                # OAuth callbacks persist newly authorized sources in this state.
+                # Use the connection itself as a wake signal, including after a restart.
+                queued_source=c.execute(
+                    "SELECT 1 FROM connections WHERE state='queued' AND next_at<=? LIMIT 1",
+                    (time.time(),),
+                ).fetchone()
+            token=claim(owner,bool(request or queued_source))
             if token is None:
                 result['skipped']+=1
                 continue
