@@ -52,17 +52,18 @@ def cycle():
         if time.monotonic()-started > 180:
             result['status']='remaining_work_queued'
             break
-        from workspace import init as workspace_init
-        with cc.lock(owner),cc.tenant(owner) as c:
-            workspace_init(c)
-            request=c.execute('SELECT requested FROM work_requests WHERE singleton=1').fetchone()
-        token=claim(owner,bool(request))
-        if token is None:
-            result['skipped']+=1
-            continue
-        began=time.time()
+        token=None
         failed=False
         try:
+            from workspace import init as workspace_init
+            with cc.lock(owner),cc.tenant(owner) as c:
+                workspace_init(c)
+                request=c.execute('SELECT requested FROM work_requests WHERE singleton=1').fetchone()
+            token=claim(owner,bool(request))
+            if token is None:
+                result['skipped']+=1
+                continue
+            began=time.time()
             with cc.lock(owner),cc.tenant(owner) as c:
                 c.execute("INSERT OR REPLACE INTO worker_status VALUES(1,?,NULL,'working')",(began,))
             status=cc.tick(owner)
@@ -74,15 +75,26 @@ def cycle():
                     c.execute('DELETE FROM work_requests WHERE requested<=?',(began,))
                     if status not in ('paused','inactive'):
                         c.execute('INSERT OR REPLACE INTO worker_success VALUES(1,?)',(time.time(),))
-            result['failed' if failed else 'completed']+=1
         except Exception as exc:
             failed=True
-            result['failed']+=1
             print('Customer cycle failed:',type(exc).__name__,flush=True)
-            with cc.lock(owner),cc.tenant(owner) as c:
-                c.execute("UPDATE worker_status SET finished=?,state='needs_attention' WHERE singleton=1",(time.time(),))
+            # A broken workspace must not block other customers. Only a worker
+            # holding the lease may update the workspace's execution status.
+            if token is not None:
+                try:
+                    with cc.lock(owner),cc.tenant(owner) as c:
+                        c.execute("UPDATE worker_status SET finished=?,state='needs_attention' WHERE singleton=1",(time.time(),))
+                except Exception as status_exc:
+                    print('Customer status update failed:',type(status_exc).__name__,flush=True)
         finally:
-            finish(owner,token,failed)
+            if token is not None:
+                try:
+                    finish(owner,token,failed)
+                except Exception as finish_exc:
+                    failed=True
+                    # The durable lease expires if the registry is temporarily down.
+                    print('Customer lease release failed:',type(finish_exc).__name__,flush=True)
+        result['failed' if failed else 'completed']+=1
     if result['failed']:
         result['status']='needs_attention'
     return result
@@ -90,7 +102,10 @@ def cycle():
 
 if __name__=='__main__':
     while True:
-        cycle()
+        try:
+            cycle()
+        except Exception as exc:
+            print("Worker cycle unavailable:",type(exc).__name__,flush=True)
         time.sleep(30)
 
 
