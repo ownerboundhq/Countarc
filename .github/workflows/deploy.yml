@@ -52,15 +52,34 @@ jobs:
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           docker build -f Dockerfile.cloud -t "$IMAGE" .
           docker push "$IMAGE"
-      - name: Update existing service
+      - name: Verify candidate revision before routing traffic
         shell: bash
         run: |
           set -euo pipefail
+          TAG=deploy-check
           gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
             --image "$IMAGE" --service-account "$RUNTIME_ACCOUNT" \
             --port 8080 --min-instances 0 --max-instances 1 --concurrency 4 --timeout 300 \
             --update-env-vars "COUNTARC_PUBLIC_URL=$PUBLIC_URL,COUNTARC_CUSTOMER_DATA=/tmp/countarc" \
-            --update-secrets "DATABASE_URL=countarc-database-url:latest,COUNTARC_SESSION_KEY=countarc-session-key:latest,COUNTARC_TOKEN_KEY=countarc-token-key:latest" --quiet
-          curl --fail --retry 3 "$PUBLIC_URL/healthz"
-          curl --fail --retry 3 "$PUBLIC_URL/readyz"
+            --update-secrets "DATABASE_URL=countarc-database-url:latest,COUNTARC_SESSION_KEY=countarc-session-key:latest,COUNTARC_TOKEN_KEY=countarc-token-key:latest" \
+            --no-traffic --tag "$TAG" --quiet
+
+          remove_tag() {
+            gcloud run services update-traffic "$SERVICE" --project "$PROJECT" --region "$REGION" \
+              --remove-tags "$TAG" --quiet || echo "::warning::Could not remove the deployment check tag"
+          }
+          trap remove_tag EXIT
+
+          TARGET=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format=json |
+            jq -er --arg tag "$TAG" '.status.traffic[] | select(.tag == $tag) | [.revisionName, .url] | @tsv')
+          read -r REVISION CANDIDATE_URL <<< "$TARGET"
+          test -n "$REVISION"
+          test -n "$CANDIDATE_URL"
+
+          for endpoint in healthz readyz; do
+            curl --fail --show-error --retry 3 --max-time 30 "$CANDIDATE_URL/$endpoint"
+          done
+          gcloud run services update-traffic "$SERVICE" --project "$PROJECT" --region "$REGION" \
+            --to-revisions "$REVISION=100" --quiet
+          curl --fail --show-error --retry 3 --max-time 30 "$PUBLIC_URL/readyz"
 
