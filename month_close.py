@@ -20,7 +20,7 @@ def init(c):
 def read_csv(raw,headers,limit):
     if not isinstance(raw,bytes) or len(raw)>1000000: raise ValueError("File must be <= 1 MB")
     rdr=csv.DictReader(io.StringIO(raw.decode("utf-8-sig"),newline=""))
-    if tuple(rdr.fieldnames or ())!=headers: raise ValueError("Unexpected CSV headers; use the provided template")
+    if tuple(rdr.fieldnames or ())!=headers and not (headers==LINES and tuple(rdr.fieldnames or ())==LINES+('bank_reference',)): raise ValueError("Unexpected CSV headers; use the provided template")
     rows=[]
     for row in rdr:
         if None in row or any(v is None or len(v)>512 for v in row.values()): raise ValueError("Invalid CSV row")
@@ -54,7 +54,12 @@ def normalized(month,currency,accounts_raw,ledger_raw,confirmed):
         if not start<=d<=end or account not in accounts: raise ValueError("Journal date or account outside provided period/chart")
         debit=money(r["debit"]);credit=money(r["credit"])
         if debit<0 or credit<0 or bool(debit)==bool(credit): raise ValueError("Each line requires one positive debit or credit")
-        lines.append(dict(entry=key,date=d,account=account,cents=debit-credit))
+        line=dict(entry=key,date=d,account=account,cents=debit-credit)
+        if r.get('bank_reference'):
+            if accounts[account]['bank_opening'] is None:
+                raise ValueError('Bank references belong only on the bank side of the entry.')
+            line['bank_reference']=digest(r['bank_reference'])
+        lines.append(line)
     return dict(month=month,currency=currency,accounts=accounts,lines=sorted(lines,key=lambda r:(r["entry"],r["date"],r["account"],r["cents"])),
         attested_same_company_accrual=True)
 def upload(c,month,currency,accounts,ledger,confirmed):

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{name}} · {{period}} · Financial statements</title>
+<style>
+@page{size:letter;margin:19mm}
+body{max-width:780px;margin:auto;color:#101c39;font:16px/1.5 Arial,sans-serif}
+article{padding:35px 18px}header,footer,div{display:flex;gap:16px;justify-content:space-between;align-items:center}
+header{border-bottom:2px solid #2156ed;padding-bottom:20px}
+h1{font:36px Georgia,serif;letter-spacing:-1px}h2{font-size:16px;margin-top:28px}
+div{padding:8px 0;border-bottom:1px solid #e1e8f6;break-inside:avoid;font-variant-numeric:tabular-nums}
+b{white-space:nowrap}.total{font-weight:bold;border-bottom:2px solid #2156ed}footer,small{font-size:12px;color:#405675}
+footer{margin-top:50px}a{color:#2156ed}nav{padding:18px}
+@media print{nav{display:none}article{break-before:page;padding:0}article:first-of-type{break-before:auto}h2{break-after:avoid}}
+</style></head><body><nav><a href="/app/finance">Back to Finance</a> · Use Print to save a PDF</nav>
+{% macro row(label,n,total=false) %}<div class="{{'total' if total else ''}}"><span>{{label}}</span><b>{{'{:,.2f}'.format(n/100)}}</b></div>{% endmacro %}
+{% for title in ['Income statement','Balance sheet','Changes in equity','Statement of cash flows'] %}
+<article><header><img src="/brand/logo.svg" width="128" alt="Countarc"><strong>{{name}}</strong></header>
+<h1>{{title}}</h1><p>{{first}} through {{period[-7:]}} · CAD · {{status.state}}</p>
+{% if loop.index==1 %}
+{% for kind,label,total in [('income','Revenue',s.income),('expense','Expenses',s.expense)] %}
+<h2>{{label}}</h2>{% for k,v in accounts.items() if k[0]==kind %}{{row(v.name,-v.movement if kind=='income' else v.movement)}}{% endfor %}{{row('Total '+label|lower,total,true)}}
+{% endfor %}{{row('Net income',s.profit,true)}}
+{% elif loop.index==2 %}
+{% for kind,label,total in [('asset','Assets',s.assets),('liability','Liabilities',s.liabilities),('equity','Equity',equity)] %}
+<h2>{{label}}</h2>{% for a in chart if a.type==kind %}{{row(a.name,a.computed if kind=='asset' else -a.computed)}}{% endfor %}
+{% if kind=='equity' %}{{row('Cumulative earnings in nominal accounts',equity + (chart|selectattr('type','equalto','equity')|sum(attribute='computed')))}}{% endif %}
+{{row('Total '+label|lower,total,true)}}{% endfor %}{{row('Liabilities and equity',s.liabilities+equity,true)}}
+{% elif loop.index==3 %}
+{{row('Opening equity',s.opening_equity)}}{{row('Net income',s.profit)}}{{row('Direct changes in equity',s.direct_equity_change)}}{{row('Closing equity',equity,true)}}
+{% else %}
+{{row('Opening bank balances',s.opening_cash)}}{% for k,v in s.cash_flow.items() %}{{row(k|title,v)}}{% endfor %}{{row('Net change',s.closing_cash-s.opening_cash,true)}}{{row('Closing bank balances',s.closing_cash,true)}}
+{% endif %}
+<p><small>Provisional internal statements from imported CAD accrual records. Cash includes mapped bank balances only. Review adjustments, classification, completeness and disclosures before external use. {{issues|length}} month-end exceptions.</small></p>
+<footer><span>{{status.revision[:16]}} · {{period}}</span><span>{{loop.index}} / 4</span></footer></article>
+{% endfor %}</body></html>

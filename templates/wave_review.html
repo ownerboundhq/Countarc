@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% block content %}
+<section class="card"><h1>Live Wave expense</h1>
+<form action="/app/finance" method="post"><input type="hidden" name="csrf" value="{{csrf}}">
+{% if candidate %}
+{% set p=candidate.payload %}
+<p>{{p.date}} · {{p.description}} · CAD {{'%.2f'|format(p.anchor.amount)}}</p>
+<p>Business ID <code>{{p.businessId}}</code></p>
+<p>Debit {{candidate.expense_name}} · Credit {{candidate.bank_name}}</p>
+<a href="/app/documents/{{candidate.document}}">Check original</a>
+{% for k in ['document','bank','expense'] %}<input type="hidden" name="{{k}}" value="{{candidate[k]}}">{% endfor %}
+<input type="hidden" name="revision" value="{{revision}}">
+<label class="check"><input type="checkbox" name="confirmed" value="yes" required>I verified the CAD business, bank and expense accounts, open period and zero tax. This withdrawal is absent from Wave, including the bank feed. I authorize this live entry.</label>
+<button name="action" value="post_wave">Post to live Wave ledger</button>
+{% else %}
+<input type="hidden" name="document" value="{{document}}">
+{% for kind in ['bank','expense'] %}<label>Wave {{kind}} account<select name="{{kind}}" required><option value="">Choose account</option>{% for k,a in chart.items() if a.kind==kind %}<option value="{{k}}">{{a.name}} · {{k}}</option>{% endfor %}</select></label>{% endfor %}
+<button name="action" value="preview_wave">Check entry</button>
+{% endif %}<a href="/app/finance">Cancel</a></form></section>
+{% endblock %}

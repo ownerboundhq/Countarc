@@ -18,7 +18,7 @@
 <label>Account balances CSV<input required type="file" name="accounts" accept=".csv"></label>
 <code>account_id,name,type,opening,closing,bank_opening,bank_closing</code>
 <label>Journal lines CSV<input required type="file" name="ledger" accept=".csv"></label>
-<code>entry_id,date,account_id,debit,credit</code>
+<code>entry_id,date,account_id,debit,credit,bank_reference</code><p>The final column is optional. Use the original OFX REFNUM on bank lines only.</p>
 <p>Use debit-positive balances, separate debit and credit columns for journal lines and a maximum of 1 MB per file.</p>
 <label class="check"><input required type="checkbox" name="confirmed" value="yes"> These complete CAD reports cover the same business and period.</label>
 <button>Check month-end balances</button></form></details></section>{% endblock %}

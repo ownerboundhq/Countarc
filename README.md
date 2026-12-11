@@ -1,5 +1,7 @@
 # Countarc
 
+See [Finance](FINANCE.md) for bank reconciliation, internal closes, financial statements, payroll, GST/HST and hosted integrations.
+
 ## Start the private desktop pilot
 
 [Open the desktop guide](DESKTOP.md) for Windows and Mac launchers, supported imports and data storage. Use this version for a single CAD business without cloud credentials. It includes supplier journals, payment allocation, period controls and month-end checks.
