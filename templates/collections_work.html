@@ -1,0 +1,16 @@
+<section class="card">
+<h2>Customer follow-up</h2>
+{% if collections is none %}<p>Activate Countarc and refresh your accounting connection to check overdue invoices.</p>
+{% else %}<p>Review the customer and invoice reference in your accounting software before using a draft. No reminders are sent automatically.</p>
+{% for item in collections %}
+<details><summary>{{item.amount}} · due {{item.due}} · {{item.state}} {{item.until}}</summary>
+<p>Provider reference <code>{{item.ref}}</code></p>
+{% if item.message %}<label>Reminder draft<textarea readonly rows="6">{{item.message}}</textarea></label>{% endif %}
+<form method="post" action="/app/collections">
+<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="key" value="{{item.key}}"><input type="hidden" name="version" value="{{item.version}}">
+<label>Status<select name="action" required><option value="">Choose a status</option><option>Promised</option><option>Deferred</option><option>Disputed</option><option>Review</option></select></label>
+<label>Promised payment date or next review<input name="until" type="date"></label>
+<label>Internal note<input name="note" maxlength="400" value="{{item.note}}"></label>
+<button>Update follow-up</button></form></details>
+{% else %}<p>No verified overdue items available for today. Check unresolved invoices in the work queue.</p>{% endfor %}{% endif %}
+</section>

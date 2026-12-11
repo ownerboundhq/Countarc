@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% block content %}
+<h1>Check the bank withdrawal</h1>
+<section class="card"><h2>{{proposal.details[0].supplier}} · {{proposal.date}}</h2>
+<p>Bank reference <code>{{proposal.reference}}</code></p>
+<form method="post" action="/app/supplier-control">
+<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="revision" value="{{revision}}">
+<input type="hidden" name="bank" value="{{proposal.bank}}">
+{% for b in proposal.details %}
+<div class="row"><a href="/app/documents/{{b.key}}">{{b.invoice}}</a>
+<span>Apply CAD {{'%.2f'|format(b.amount/100)}} · Remaining CAD {{'%.2f'|format((b.balance-b.amount)/100)}}</span></div>
+<input type="hidden" name="allocate_{{b.key}}" value="{{'%.2f'|format(b.amount/100)}}">
+{% endfor %}
+{% for a,n in proposal.lines %}<p>{{'Debit' if n>0 else 'Credit'}} {{a}} · CAD {{'%.2f'|format(n|abs/100)}}</p>{% endfor %}
+<label class="check"><input type="checkbox" name="checked" required value="yes"> I verified this withdrawal, supplier and allocation against the bank and invoices.</label>
+<button name="action" value="record">Record payment in Countarc</button> <a href="/app/payables">Cancel</a>
+</form><p>No money moves and no external ledger changes.</p></section>
+{% endblock %}

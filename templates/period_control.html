@@ -1,0 +1,18 @@
+{% macro cad(n) %}{{'%.2f'|format(n/100)}}{% endmacro %}
+<section class="card"><h2>Supplier journal · CAD</h2>
+<p>Countarc entries only. Keep this separate from your Wave or provider reports.</p>
+{% if control.difference %}<p class="notice">Payables discrepancy · CAD {{cad(control.difference)}}. Investigate before locking.</p>
+{% else %}<p>Open bills agree with the supplier journal at CAD {{cad(control.total)}}. This checks internal balances only.</p>{% endif %}
+<div class="table-scroll"><table><thead><tr><th>Month</th><th>Opening payable</th><th>Inventory</th><th>Expenses</th><th>Tax pending</th><th>Bank outflow</th><th>Closing payable</th></tr></thead><tbody>
+{% for r in control.months|reverse %}<tr><td>{{r.month}}</td>{% for n in [r.opening,r.inventory,r.spend,r.tax,r.bank,r.closing] %}<td>{{cad(n)}}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>
+<details><summary>Trial balance by account</summary><div class="table-scroll"><table><tr><th>Account</th><th>Debit</th><th>Credit</th></tr>
+{% for a,n in control.accounts.items() %}<tr><td>{{a}}</td><td>{{cad(n) if n>0 else ''}}</td><td>{{cad(-n) if n<0 else ''}}</td></tr>{% endfor %}</table></div></details>
+<p><a href="/app/supplier.csv">Download ledger CSV</a> · <a href="/app/supplier.json">Download audit records</a></p>
+<details><summary>Period controls · {{'Locked through '+control.locked if control.locked else 'All months open'}}</summary>
+<p>Blocks backdated supplier entries and allocations through the selected month. Corrections use dated reversals. This does not close external books.</p>
+<form method="post" action="/app/supplier-control"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="previous" value="{{control.locked}}">
+<label>Lock through month (leave blank to reopen all months)<input type="month" name="month" value="{{control.locked}}"></label>
+<label>Reason<input required name="reason" maxlength="200"></label><label class="check"><input type="checkbox" required name="checked" value="yes"> I reviewed the period and any changes to locked months.</label>
+<button name="action" value="period">Update supplier lock</button></form>
+{% for h in control.history %}<p>{{h.through or 'Reopened'}} · {{h.reason}}</p>{% endfor %}</details></section>

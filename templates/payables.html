@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
 <p class="eyebrow">Supplier bills</p><h1>What needs paying.</h1>
+{% if control %}{% include "bill_control.html" %}{% endif %}
 <p>Balances and due dates from retrieved QuickBooks or Xero bills. Coverage follows your history start date. Countarc does not move money.</p>
 {% for currency,totals in payables.totals.items() %}<section class="card"><h2>{{currency}}</h2><div class="grid">{% for key,label in [('overdue','Overdue'),('due_within_7_days','Due in seven days'),('later','Due later')] %}<div><p>{{label}}</p><strong>{{'%.2f'|format(totals.get(key,0)/100)}}</strong></div>{% endfor %}</div></section>{% endfor %}
 {% if payables.duplicates %}<p class="notice">{{payables.duplicates|length}} repeated supplier invoice reference(s) need review before payment. A repeated reference is a possible duplicate, not proof of one.</p>{% endif %}

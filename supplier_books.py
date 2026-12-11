@@ -18,6 +18,8 @@ CATEGORIES = ('Inventory', 'Freight', 'Supplies', 'Software', 'Professional fees
 
 
 def init(c):
+    import supplier_control as sc
+    sc.init(c)
     c.executescript("""
     CREATE TABLE IF NOT EXISTS supplier_drafts(
         document TEXT PRIMARY KEY, content BLOB NOT NULL, created REAL NOT NULL);
@@ -142,6 +144,7 @@ def prepare(c, key, form, banks):
 
 def available(c):
     used = {row[0] for row in c.execute('SELECT bank_key FROM supplier_journals WHERE bank_key IS NOT NULL')}
+    used.update(row[0] for row in c.execute('SELECT bank_key FROM supplier_payments WHERE bank_key IS NOT NULL'))
     return {ca.digest([source,r['id']]):dict(r,source=source)
             for source,b in file_imports.active(c).items() if source.startswith('bank:')
             for r in b['transactions'] if r['cents'] < 0 and ca.digest([source,r['id']]) not in used}
@@ -159,6 +162,8 @@ def review(c, key, form):
     banks = available(c)
     journal = prepare(c,key,form,banks)
     if form.get('action') == 'record':
+        import supplier_control as sc
+        sc.writable(c,journal['fields']['date'])
         stored = cc.unseal(row[0])
         if stored != dict(journal['fields'],payment=journal['payment']):
             raise ValueError('Preview these changes before recording them.')
@@ -176,6 +181,10 @@ def review(c, key, form):
 def reverse(c,key,reason):
     if not active(c) or not 1 <= len(reason.strip()) <= 240:
         raise ValueError('Activate the accountant and provide a correction reason.')
+    import supplier_control as sc
+    sc.writable(c,date.today().isoformat())
+    if any(key in p['allocations'] for p in sc.live(c).values()):
+        raise ValueError('Reverse the linked payment in Bills before reversing this invoice.')
     old = entries(c).get(key)
     if not old or c.execute('SELECT 1 FROM supplier_reversals WHERE document=?',(key,)).fetchone():
         raise ValueError('No active entry to reverse.')

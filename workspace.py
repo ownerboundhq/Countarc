@@ -11,6 +11,8 @@ import customer_connections as cc
 import customer_accountant as ca
 import file_imports as fi
 import supplier_books as sb
+import supplier_control as sc
+import collections_work as cw
 
 web = Blueprint('workspace', __name__)
 
@@ -24,6 +26,7 @@ def owner():
 def init(c):
     ca.init(c)
     sb.init(c)
+    cw.init(c)
     c.executescript('''CREATE TABLE IF NOT EXISTS business_profile(
       singleton INTEGER PRIMARY KEY CHECK(singleton=1),name TEXT NOT NULL,country TEXT NOT NULL,
       currency TEXT NOT NULL,year_end TEXT NOT NULL,updated REAL NOT NULL);
@@ -137,6 +140,8 @@ def workspace(section='overview'):
         connections = [dict(r) for r in c.execute('SELECT provider,state,detail FROM connections ORDER BY provider')]
         syncs = {r[0]: r[1] for r in c.execute('SELECT provider,last_success FROM source_sync')}
         work = [dict(r) for r in c.execute("SELECT id,role,kind,state,detail,updated FROM customer_objectives WHERE state<>'inactive' ORDER BY updated DESC LIMIT 100")]
+        collections = cw.current(c) if section=="work" else None
+        control = sc.summary(c,section=='payables') if section in ('payables','reports') and sb.active(c) else None
         supplier = sb.view(c) if section in ("documents","approvals") else None
         documents = [dict(r) for r in c.execute('SELECT id,name,kind,size,created FROM documents ORDER BY created DESC')]
         memory = [dict(r) for r in c.execute('SELECT id,note,created FROM business_memory ORDER BY created DESC')]
@@ -156,7 +161,7 @@ def workspace(section='overview'):
     import customer_shopify as cs
     page = {'approvals':'approvals.html','payables':'payables.html','reports':'reports.html'}.get(section,'workspace.html')
     return render_template(page, section=section, profile=dict(profile) if profile else None,
-        supplier=supplier, summary=summary, connections=connections, syncs=syncs, work=work, documents=documents,
+        collections=collections, control=control, supplier=supplier, summary=summary, connections=connections, syncs=syncs, work=work, documents=documents,
         memory=memory, start=history[0] if history else date.today().replace(day=1).isoformat(),
         today=date.today().isoformat(), csrf=session['csrf'], providers={p:cc.configured(p) for p in cc.OAUTH},
         shopify_configured=cs.configured(), ai_available=ai_available(), worker=dict(worker) if worker else None,
@@ -421,12 +426,67 @@ def supplier_export():
         init(c)
         if not sb.active(c):
             abort(403)
-        rows = []
-        for table in ('supplier_journals','supplier_reversals'):
-            for body,created in c.execute('SELECT content,created FROM '+table):
-                rows.append(dict(cc.unseal(body),recorded_at=created,kind=table))
+        rows = sc.journals(c)
         response = jsonify(currency='CAD',unit='cents',positive='debit',negative='credit',
                            journal=sorted(rows,key=lambda x:x['recorded_at']))
         response.headers['Content-Disposition']='attachment; filename="countarc-supplier-journal.json"'
         response.headers['Cache-Control']='no-store'
         return response
+
+
+@web.post('/app/supplier-control')
+def supplier_control():
+    action = request.form.get('action')
+    with cc.lock(owner()), cc.tenant(owner()) as c:
+        init(c)
+        if not sb.active(c):
+            abort(403)
+        try:
+            if action=='preview':
+                proposal=sc.proposal(c,request.form)
+                return render_template('allocation.html', proposal=proposal,
+                    revision=ca.digest(proposal),section='payables',csrf=session['csrf'])
+            actions={'record':(sc.settle,'Payment applied to the supplier journal.'),
+                     'due':(sc.set_due,'Due date updated.'),
+                     'undo':(sc.undo,'Payment reversed. Invoice balances restored.'),
+                     'period':(sc.period,'Supplier period control updated.')}
+            if action not in actions:
+                abort(400)
+            execute,message=actions[action]
+            execute(c,request.form)
+            flash(message)
+        except ValueError as exc:
+            flash(str(exc)[:200])
+    return redirect('/app/reports' if action=='period' else '/app/payables')
+
+
+@web.get('/app/supplier.csv')
+def supplier_csv():
+    import csv,io
+    with cc.lock(owner()),cc.tenant(owner()) as c:
+        init(c)
+        if not sb.active(c):
+            abort(403)
+        records=sc.journals(c)
+    output=io.StringIO(newline='')
+    writer=csv.writer(output)
+    writer.writerow(['Effective date','Entry','Reference','Account','Debit CAD','Credit CAD'])
+    for r in records:
+        for account,n in r['lines']:
+            amount=str(abs(n)//100)+'.'+str(abs(n)%100).zfill(2)
+            writer.writerow([r.get('date') or r['fields']['date'],r['kind'],r.get('id') or r['document'],
+                             account,amount if n>0 else '',amount if n<0 else ''])
+    return Response(output.getvalue(),mimetype='text/csv',headers={
+        'Content-Disposition':'attachment; filename="countarc-supplier-ledger.csv"','Cache-Control':'no-store'})
+
+
+@web.post('/app/collections')
+def collection_action():
+    with cc.lock(owner()),cc.tenant(owner()) as c:
+        init(c)
+        try:
+            cw.record(c,request.form)
+            flash('Follow-up updated. No message sent.')
+        except ValueError as exc:
+            flash(str(exc)[:200])
+    return redirect('/app/work')
