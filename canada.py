@@ -118,3 +118,38 @@ def upload(c,kind,raw,form):
         if any((r['reference'].casefold(),r['line']) in old for r in report['records']):
             raise ValueError('Input tax credit reference already claimed in another workpaper. Review prior periods.')
     ctl.save(c,kind,period,report)
+
+
+def ledger_draft(c,report):
+    """Only operator-mapped, single-purpose accounts. Never infer eligibility from labels."""
+    rules=ctl.inputs(c).get('gst_account',{})
+    drafts=[]
+    for month in report['months']:
+        amounts=Counter()
+        evidence=[]
+        issues=[]
+        found=set()
+        if month['issues']:
+            issues.append('Review month-end exceptions.')
+        by_id={a['id']:a for a in month['accounts']}
+        for account,rule in rules.items():
+            if not rule:
+                continue
+            entry=by_id.get(account)
+            if not entry or entry['name']!=rule['name'] or entry['type']!=rule['type']:
+                issues.append('Account mapping changed or missing for '+account)
+                continue
+            line=rule['line']
+            found.add(line)
+            n=entry['movement'] if line=='106' else -entry['movement']
+            if n<0:
+                issues.append('Review negative movement in '+entry['name'])
+            amounts[line]+=n
+            evidence.append(dict(account=account,name=entry['name'],line=line,amount=n))
+        if not evidence:
+            continue
+        if found!={'101','103','106'}:
+            issues.append('Map separate sales, collected tax and eligible credit accounts.')
+        amounts['109']=amounts['103']-amounts['106']
+        drafts.append(dict(month=month['month'],evidence=evidence,issues=issues,amounts=dict(amounts)))
+    return drafts

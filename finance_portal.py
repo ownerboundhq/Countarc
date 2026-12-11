@@ -62,7 +62,7 @@ def home():
             except Exception:
                 state='unavailable'
         return render_template('finance.html',section='finance',csrf=session['csrf'],r=report,
-            config=config,sources=sources,chart=charts(report),headers=canada.HEADERS,
+            gst_drafts=canada.ledger_draft(c,report),config=config,sources=sources,chart=charts(report),headers=canada.HEADERS,
             mail_ready=not desktop() and mail.configured(),mail_status=mail_status,counts=counts,
             billing_on=billing_on,billing_state=state,wave_choices=wave.choices(c) if not desktop() else {},
             receipts=c.execute('SELECT document,state,receipt FROM wave_postings').fetchall())
@@ -78,7 +78,7 @@ def export():
         data=ctl.inputs(c)
         work=ctl.run(c)
         events=[dict(row) for row in c.execute('SELECT * FROM close_events ORDER BY seq')]
-        response=jsonify(currency='CAD',units='cents',workpapers=work,close_history=events,
+        response=jsonify(currency='CAD',units='cents',workpapers=work,close_history=events,gst_drafts=canada.ledger_draft(c,work),
                          gst=data['gst'],payroll=data['payroll'])
         response.headers['Content-Disposition']='attachment; filename="countarc-workpapers.json"'
         return response
@@ -125,6 +125,15 @@ def action():
             elif op in canada.HEADERS:
                 canada.upload(c,op,request.files['file'].read(fi.LIMIT+1),form)
                 flash('Workpaper prepared. No filing or payment was made.')
+            elif op=='gst_account':
+                line=form['line']
+                key=form['account']
+                eligible={'101':('income',),'103':('liability',),'106':('asset','liability')}
+                matches=[a for m in ctl.run(c)['months'] for a in m['accounts'] if a['id']==key]
+                if not matches or form.get('confirmed')!='yes' or matches[-1]['type'] not in eligible.get(line,()):
+                    raise ValueError('Check the source account type and confirm its exclusive use.')
+                a=matches[-1]
+                ctl.save(c,'gst_account',key,dict(line=line,name=a['name'],type=a['type']))
             elif op in ('bank','class'):
                 account=form['account']
                 name=charts(ctl.run(c)).get(account)
@@ -143,7 +152,7 @@ def action():
                     ctl.save(c,op,account,dict(name=name,group=form['group']))
                 queue(c)
             elif op=='clear':
-                if form['kind'] not in ('bank','class'):
+                if form['kind'] not in ('bank','class','gst_account'):
                     abort(400)
                 ctl.save(c,form['kind'],form['account'],{})
             else:
@@ -190,3 +199,32 @@ def archive():
         response=jsonify(currency='CAD',unit='cents',retained=records)
         response.headers['Content-Disposition']='attachment; filename="countarc-close-archive.json"'
         return response
+
+
+@finance.get('/app/statements/<period>')
+def print_statements(period):
+    user=owner()
+    with cc.lock(user),cc.tenant(user) as c:
+        setup(c)
+        if not active(c):
+            abort(403)
+        report=ctl.run(c)
+        annual=period.startswith('FY-')
+        key=period[3:] if annual else period
+        month=next((m for m in report['months'] if m['month']==key),None)
+        year=next((y for y in report['years'] if y['ending']==key and y['status']=='prepared'),None)
+        if not month or (annual and not year):
+            abort(404)
+        status=next(x for x in report['closes'] if x['period']==period)
+        statements=year if annual else month
+        first=str(int(key[:4])-1)+key[4:] if annual else ''
+        rows=[m for m in report['months'] if first<m['month']<=key] if annual else [month]
+        accounts={}
+        for m in rows:
+            for a in m['accounts']:
+                bucket=accounts.setdefault((a['type'],a['id']),dict(name=a['name'],movement=0))
+                bucket['movement']+=a['movement']
+        company=c.execute('SELECT name FROM business_profile WHERE singleton=1').fetchone()[0]
+        return render_template('statements.html',name=company,period=period,status=status,annual=annual,
+            s=statements,accounts=accounts,chart=month['accounts'],first=rows[0]['month'],
+            equity=month['equity_including_cumulative_earnings'],issues=month['issues'])

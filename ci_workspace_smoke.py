@@ -125,6 +125,7 @@ def run():
         assert bundle['payroll']['2025-01-01_2025-01-31']['totals']['net']==80500
         assert b'805.00' in client.get('/app/finance').data
         assert client.get('/app/close-archive.json').status_code==200
+        assert b'Statement of cash flows' in client.get('/app/statements/2025-01').data
         reports = client.get('/app/workpapers.json').json
         assert reports[0]['inventory']['provisional_cogs'] == 900
         assert b'Estimated cost of goods sold' in client.get('/app/work').data

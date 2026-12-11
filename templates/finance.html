@@ -24,6 +24,7 @@
 {% for m in r.months|reverse %}
 <details><summary>{{m.month}} · {{m.status|replace('_',' ')}} · {{m.matches|length}} matched · {{m.issues|length}} exceptions</summary>
 {% for issue in m.issues[:30] %}<p class="notice">{{issue.code|replace('_',' ')}} · {{issue.account}} {{issue.entry}} {{issue.date}} {% if issue.cents is defined %}{{cash(issue.cents)}}{% endif %}</p>{% endfor %}
+<p><a href="/app/statements/{{m.month}}">Open printable statement package</a></p>
 <h3>Income statement</h3>{{amounts(dict(revenue=m.income,expenses=m.expense,profit=m.profit))}}
 <h3>Balance sheet</h3>{{amounts(dict(assets=m.assets,liabilities=m.liabilities,equity=m.equity_including_cumulative_earnings))}}
 <h3>Changes in equity</h3>{{amounts(dict(opening=m.opening_equity,profit=m.profit,direct_changes=m.direct_equity_change,closing=m.equity_including_cumulative_earnings))}}
@@ -44,7 +45,7 @@
 <h3>Fiscal year-end</h3>
 {% for y in r.years %}<details><summary>{{y.ending}} · {{y.status}}</summary>
 {% if y.status=='blocked' %}<p>Resolve month exceptions before closing. Missing periods {{y.missing|join(', ') or 'none'}}.</p>
-{% else %}{{amounts(dict(income=y.income,expense=y.expense,profit=y.profit,assets=y.assets,liabilities=y.liabilities,equity=y.equity,opening_equity=y.opening_equity,direct_equity_change=y.direct_equity_change,opening_cash=y.opening_cash,closing_cash=y.closing_cash))}}{{amounts(y.cash_flow)}}<p>Review the proposed closing entry in the export before posting.</p>{% endif %}</details>
+{% else %}<a href="/app/statements/FY-{{y.ending}}">Open annual statement package</a>{{amounts(dict(income=y.income,expense=y.expense,profit=y.profit,assets=y.assets,liabilities=y.liabilities,equity=y.equity,opening_equity=y.opening_equity,direct_equity_change=y.direct_equity_change,opening_cash=y.opening_cash,closing_cash=y.closing_cash))}}{{amounts(y.cash_flow)}}<p>Review the proposed closing entry in the export before posting.</p>{% endif %}</details>
 {% else %}<p>Requires a full year of monthly evidence ending on the configured calendar month-end.</p>{% endfor %}
 <small>These checks prepare provisional statements. They do not certify completeness or lock your provider’s periods.</small></section>
 <section class="card"><h2>Cash outlook</h2>
@@ -56,7 +57,17 @@
 <p>Flags repeated same-day amounts and withdrawals over five times the median of up to 60 previous withdrawals, after at least ten observations. All flagged rows are in the export.</p></details></section>
 {% for kind,title in [('gst','GST/HST preparation'),('payroll','Payroll and remittances')] %}
 <section class="card"><h2>{{title}}</h2>
-{% if kind=='gst' %}<p>Regular method only. Upload supported source amounts by <a href="https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/calculate-prepare-report/instructions-preparing-return.html">CRA line</a>. Include 101, 103 and 106. Optional lines are 104, 107, 110, 111, 205 and 405. Use nonnegative amounts and approved eligible credits only. Review adjustments separately.</p>
+{% if kind=='gst' %}
+{% if chart %}<details><summary>Draft monthly amounts from ledger accounts</summary>
+<p>Use separate dedicated accounts. Exclude mixed clearing accounts, remittances and unsupported adjustments. The calculation uses net movements. Confirm eligible credits independently.</p>
+<form action="/app/finance" method="post">{{token()}}
+<label>Account<select name="account">{% for k,name in chart.items() %}<option value="{{k}}">{{name}} · {{k}}</option>{% endfor %}</select></label>
+<label>Use for<select name="line"><option value="101">101 · Sales excluding tax</option><option value="103">103 · Collected or collectible tax</option><option value="106">106 · Verified eligible credits</option></select></label>
+<label class="check"><input type="checkbox" required name="confirmed" value="yes"> Every movement belongs to this line for the entire imported history.</label><button name="action" value="gst_account">Use account</button></form>
+{% for k,v in config.get('gst_account',{}).items() if v %}<form class="row" action="/app/finance" method="post">{{token()}}<input type="hidden" name="kind" value="gst_account"><input type="hidden" name="account" value="{{k}}">{{v.name}} · {{v.line}}<button name="action" value="clear" class="quiet">Clear</button></form>{% endfor %}
+{% for d in gst_drafts|reverse %}<h3>{{d.month}} · Draft before adjustments</h3>
+{% if d.issues %}<p class="notice">{{d.issues|join(' ')}}</p>{% else %}{{amounts(d.amounts)}}{% endif %}{% endfor %}</details>{% endif %}
+<p>Regular method only. Upload supported source amounts by <a href="https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/calculate-prepare-report/instructions-preparing-return.html">CRA line</a>. Include 101, 103 and 106. Optional lines are 104, 107, 110, 111, 205 and 405. Use nonnegative amounts and approved eligible credits only. Review adjustments separately.</p>
 {% else %}<p>Non-Quebec payroll. Enter verified CAD deductions from your payroll system or the <a href="https://www.canada.ca/en/revenue-agency/services/e-services/digital-services-businesses/payroll-deductions-online-calculator.html">CRA calculator</a>. Use employee aliases, never SINs. One consolidated record per employee per pay date. Gross is cash pay. Other deductions do not enter the CRA remittance.</p>{% endif %}
 <details><summary>Prepare from CSV</summary><p>Use YYYY-MM-DD dates, dollar values and these headers</p><code>{{headers[kind]|join(',')}}</code>
 <form action="/app/finance" method="post" enctype="multipart/form-data">{{token()}}

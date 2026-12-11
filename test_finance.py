@@ -70,7 +70,6 @@ class FinanceTests(unittest.TestCase):
                 self.assertEqual(ctl.run(c)['closes'][0]['state'],'closed locally')
                 ctl.save(c,'class','fees',dict(name='Fees',group='operating'))
                 self.assertEqual(c.execute('SELECT COUNT(*) FROM retained_closes').fetchone()[0],14)
-                damaged=dict(result['months'][0])
                 with c:
                     old=c.execute("SELECT evidence FROM close_imports WHERE month='2025-02'").fetchone()[0]
                     import json
@@ -90,6 +89,29 @@ class FinanceTests(unittest.TestCase):
                 with c:
                     c.execute("DELETE FROM close_current WHERE month='2025-03'")
                 self.assertEqual(ctl.run(c)['years'][0]['missing'],['2025-03'])
+
+    def test_bank_reference_and_ledger_tax_draft(self):
+        import file_imports as fi
+        from test_file_imports import OFX
+        _,body=fi.bank(OFX.replace(b'<FITID>1',b'<REFNUM>receipt17<FITID>1'))
+        self.assertEqual(body['transactions'][0]['reference'],ca.digest('receipt17'))
+        raw=b'entry_id,date,account_id,debit,credit,bank_reference\nA,2025-01-02,cash,1000,0,receipt17\nA,2025-01-02,sales,0,1000,\n'
+        evidence=mc.normalized('2025-01','CAD',ACCOUNTS,raw,True)
+        matches,issues=ctl.reconcile(evidence,{'bank:one':body},{'cash':dict(source='bank:one',name='Cash')})
+        self.assertEqual(len(matches),1)
+        self.assertTrue(issues)
+        with cc.tenant(self.a) as c:
+            self.setup_business(c)
+            accounts=[]
+            for k,kind,line,amount in [('sales','income','101',-10000),('hst','liability','103',-1300),('itc','asset','106',520)]:
+                ctl.save(c,'gst_account',k,dict(name=k,type=kind,line=line))
+                accounts.append(dict(id=k,name=k,type=kind,movement=amount))
+            report=dict(months=[dict(month='2025-01',issues=[],accounts=accounts)])
+            draft=canada.ledger_draft(c,report)[0]
+            self.assertEqual(draft['amounts']['109'],780)
+            self.assertFalse(draft['issues'])
+            accounts.pop()
+            self.assertTrue(canada.ledger_draft(c,report)[0]['issues'])
 
     def test_cra_workpapers(self):
         tax=canada.prepare('gst',b'date,reference,line,amount\n2025-01-01,S1,101,1000\n2025-01-01,S1,103,130\n2025-01-01,B1,106,52\n2025-01-01,I1,110,80\n','2025-01-01','2025-01-31')
