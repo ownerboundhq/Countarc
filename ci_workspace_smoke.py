@@ -42,6 +42,36 @@ def run():
             b'date,supplier,invoice,cost,total,paid,currency\n2025-01-01,Mill,A1,4,5,2025-01-06,CAD\n'), 'purchases.csv')))
         post('/app/import', dict(source='counts', confirmed='yes', file=(io.BytesIO(
             b'date,cost,currency\n2025-01-01,15,CAD\n2025-02-01,10,CAD\n'), 'counts.csv')))
+        import hashlib, re
+        raw = b"Subject: Purchase\nContent-Type: text/plain\n\nSupplier: North Mill\nInvoice #: A52\nDate: 2025-01-06\nTotal: CAD 5.00\nHST: 0.50\n"
+        post('/app/documents',dict(kind='bill',file=(io.BytesIO(raw),'bill.eml')))
+        key = hashlib.sha256(raw).hexdigest()
+        url = '/app/supplier/'+key
+        page = client.get('/app/approvals').data
+        assert b'North Mill' in page and b'A52' in page and b'0.50' in page
+        payment = re.search(rb'<option value="([0-9a-f]{64})"',page)[1].decode()
+        fields = dict(supplier='North Mill',invoice='A52',date='2025-01-06',total='5.00',tax='0.50',
+                      category='Inventory',payment=payment)
+        post(url, dict(fields,action='preview'))
+        page = client.get('/app/approvals').data
+        rev = re.search(rb'name="revision" value="([0-9a-f]+)"',page)[1].decode()
+        record = dict(fields,action='record',checked='yes',revision=rev)
+        post(url,dict(record,tax='0.60'))
+        def journal():
+            return client.get('/app/supplier.json').json['journal']
+        assert not journal()
+        post(url,record)
+        post(url,record)
+        assert len(journal())==1 and journal()[0]['lines'][0]==['Inventory',450]
+        assert sum(n for _,n in journal()[0]['lines'])==0
+        assert b'Recorded' in client.get('/app/approvals').data
+        another = raw.replace(b'A52',b'A53')
+        post('/app/documents',dict(kind='bill',file=(io.BytesIO(another),'next.eml')))
+        page = client.get('/app/approvals').data
+        assert b'<option selected>Inventory</option>' in page and b'Tax pending review' in page
+        assert not re.search(rb'<option value="([0-9a-f]{64})"',page)
+        post(url,dict(action='reverse',reason='Incorrect category'))
+        assert len(journal())==2 and journal()[1]['lines'][0]==['Inventory',-450]
         post('/app/documents', dict(kind='receipt', file=(io.BytesIO(b'%PDF-1.4 synthetic receipt'), 'receipt.pdf')))
         post('/app/memory', dict(note='Wholesale payment terms are 30 days.'))
         post('/close/import', dict(month='2025-01',confirmed='yes',accounts=(io.BytesIO(ACCOUNTS),'accounts.csv'),ledger=(io.BytesIO(LEDGER),'ledger.csv')))

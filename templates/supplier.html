@@ -1,0 +1,37 @@
+{% macro lines(j) %}
+<table><thead><tr><th>Account</th><th>Debit</th><th>Credit</th></tr></thead>
+<tbody>{% for account,n in j.lines %}<tr><td>{{account}}</td><td>{{'%.2f'|format(n/100) if n>0 else ''}}</td><td>{{'%.2f'|format(-n/100) if n<0 else ''}}</td></tr>{% endfor %}</tbody></table>
+{% endmacro %}
+<section class="card"><h2>Supplier journal · CAD</h2>
+<p>{{supplier.drafts|length}} awaiting review · {{supplier.posted|length - supplier.reversals|length}} recorded</p>
+<p>These entries stay in Countarc, separate from Wave and imported ledger totals. Tax stays pending review. No funds move.</p>
+<a href="/app/documents">Add a bill or receipt</a> · <a href="/app/supplier.json">Download journal</a></section>
+{% for d in supplier.drafts %}
+<section class="card" id="bill-{{d.key}}">
+<h2>{{d.name}}</h2><a href="/app/documents/{{d.key}}">Download original</a>
+{% if d.warning %}<p class="notice">{{d.warning}}</p>{% endif %}
+<form method="post" action="/app/supplier/{{d.key}}">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<div class="grid two">
+{% for k,label in [('supplier','Supplier'),('invoice','Invoice or receipt number'),('date','Invoice date'),('total','Total including tax'),('tax','Tax shown on document')] %}
+<label>{{label}}<input required type="{{'date' if k=='date' else 'text'}}" name="{{k}}" maxlength="120" value="{{d.fields[k]}}"></label>
+{% endfor %}
+<label>Account<select name="category" required><option value="">Choose account</option>
+{% for a in supplier.categories %}<option {% if a==d.fields.category %}selected{% endif %}>{{a}}</option>{% endfor %}</select></label>
+</div>
+<label>Payment<select name="payment"><option value="">Unpaid · Accounts payable</option>
+{% for b,r in d.matches %}<option value="{{b}}" {% if d.fields.payment==b %}selected{% endif %}>{{r.date}} · {{r.source[-8:]}} · {{r.id[-12:]}} · CAD {{'%.2f'|format(-r.cents/100)}}</option>{% endfor %}</select></label>
+<p class="muted">Check any suggested account against the original. Countarc can reuse your previous supplier classification. Only single same-day withdrawals matching the total appear here. Verify the bank reference. Leave already-paid bills pending if the correct payment is missing.</p>
+<button name="action" value="preview" class="quiet">Prepare entry</button>
+{% if d.proposal %}{{lines(d.proposal)}}
+<input type="hidden" name="revision" value="{{d.revision}}">
+<label class="check"><input type="checkbox" name="checked" value="yes"> I checked the original CAD document, payment status and account. This entry is unique.</label>
+<button name="action" value="record">Record in Countarc</button>{% endif %}
+</form></section>
+{% endfor %}
+{% for key,j in supplier.posted.items()|reverse %}
+<section class="card" id="bill-{{key}}"><details><summary>{{j.fields.date}} · {{j.fields.supplier}} · {{j.fields.invoice}} · CAD {{j.fields.total}} · {{'Reversed' if key in supplier.reversals else 'Recorded'}}</summary>
+<a href="/app/documents/{{key}}">Original document</a>{{lines(j)}}
+{% if key in supplier.reversals %}{% set rev=supplier.reversals[key] %}<p>Reversed {{rev.date}} · {{rev.reason}}</p>{{lines(rev)}}
+{% else %}<form method="post" action="/app/supplier/{{key}}"><input type="hidden" name="csrf" value="{{csrf}}"><label>Reason for reversal<input required name="reason" maxlength="240"></label><button name="action" value="reverse" class="quiet">Record offsetting entry</button></form>{% endif %}
+</details></section>{% endfor %}

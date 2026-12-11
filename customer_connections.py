@@ -294,6 +294,11 @@ def tick(owner):
                 with c: c.execute("UPDATE connections SET state='retry',detail=?,next_at=? WHERE provider=?",("Provider read failed: "+type(e).__name__,time.time()+300,provider))
         from customer_accountant import run as run_accountant
         run_accountant(c)
+        import supplier_books as sb
+        from customer_accountant import exists
+        if exists(c,'documents') and exists(c,'business_profile'):
+            sb.init(c)
+            sb.process(c)
         from writeback import process
         process(c)
         from coordinator import status
