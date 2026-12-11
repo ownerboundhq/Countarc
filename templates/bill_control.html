@@ -1,0 +1,41 @@
+{% macro cad(n) %}{{'%.2f'|format(n/100)}}{% endmacro %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{csrf}}">{% endmacro %}
+<section class="card"><h2>Countarc supplier bills · CAD {{cad(control.total)}} outstanding</h2>
+<p>Only bills recorded through <a href="/app/approvals">Approvals</a> appear here. Provider balances below may overlap. Keep the totals separate.</p>
+{% for bucket,value in control.aging.items() %}<div class="row"><span>{{bucket}}</span><strong>{{cad(value)}}</strong></div>{% endfor %}
+{% for b in control.bills %}
+<details><summary>{{b.supplier}} · {{b.invoice}} · {{cad(b.balance)}} · {{b.status}}</summary>
+<p>Issued {{b.date}} · Original {{cad(b.original)}} · Applied {{cad(b.paid)}} · <a href="/app/documents/{{b.key}}">Original bill</a></p>
+<form method="post" action="/app/supplier-control">{{token()}}<input type="hidden" name="document" value="{{b.key}}">
+<label>Due date from the supplier<input name="due" type="date" required min="{{b.date}}" value="{{b.due}}"></label>
+<button name="action" value="due">Save due date</button></form></details>
+{% else %}<p>No locally recorded bills are outstanding.</p>{% endfor %}
+<details><summary>13-week payment schedule</summary><p>Known due dates from today, grouped into seven-day periods. Overdue and undated bills appear separately above.</p>
+{% for w in control.weeks %}<div class="row"><span>Week starting {{w.start}}</span><strong>{{cad(w.amount)}}</strong></div>{% endfor %}</details></section>
+{% if control.bills %}
+<section class="card"><h2>Apply a bank withdrawal</h2>
+{% if control.banks %}
+{% for r in control.suggestions %}
+{% set candidate=r.hits[0] %}
+<form method="post" class="row" action="/app/supplier-control">{{token()}}
+<input type="hidden" name="bank" value="{{r.key}}">
+<input type="hidden" name="allocate_{{candidate.key}}" value="{{cad(r.amount)}}">
+<span>{{candidate.supplier}} · {{candidate.invoice}} · CAD {{cad(r.amount)}}<br><small>Possible match · {{r.date}} · {{r.id[-12:]}}</small></span>
+<button name="action" value="preview">Review match</button></form>
+{% endfor %}
+<p>Exact amounts are suggestions. Verify the supplier and reference. Allocate a single withdrawal across one supplier’s bills, including partial payments.</p>
+<form method="post" action="/app/supplier-control">{{token()}}
+<label>Unused CAD withdrawal<select name="bank" required><option value="">Choose a transaction</option>
+{% for r in control.banks %}<option value="{{r.key}}">{{r.date}} · {{cad(r.amount)}} · {{r.source[-8:]}} / {{r.id[-12:]}}{% if r.hits|length==1 %} · Possible {{r.hits[0].supplier}} {{r.hits[0].invoice}}{% elif r.hits %} · Multiple candidates{% endif %}</option>{% endfor %}
+</select></label>
+{% for b in control.bills %}
+<label>{{b.supplier}} · {{b.invoice}} · CAD {{cad(b.balance)}} open<input type="number" name="allocate_{{b.key}}" min="0.01" step="0.01" max="{{cad(b.balance)}}" placeholder="Leave blank to skip"></label>
+{% endfor %}<button name="action" value="preview">Review allocation</button></form>
+{% else %}<p>No available withdrawals in unlocked months. <a href="/app/documents">Import a CAD bank statement</a>.</p>{% endif %}</section>
+{% endif %}
+{% if control.payments %}<section class="card"><h2>Applied withdrawals</h2>
+{% for id,p in control.payments.items() %}<details><summary>{{p.date}} · {{p.details[0].supplier}} · CAD {{cad(p.lines[0][1])}}</summary>
+{% for x in p.details %}<p>{{x.invoice}} · {{cad(x.amount)}}</p>{% endfor %}
+<form method="post" action="/app/supplier-control">{{token()}}<input type="hidden" name="payment" value="{{id}}">
+<label>Correction reason<input name="reason" required maxlength="200"></label><button class="quiet" name="action" value="undo">Reverse allocation</button></form></details>{% endfor %}</section>{% endif %}
+<h2>Connected provider bills</h2>

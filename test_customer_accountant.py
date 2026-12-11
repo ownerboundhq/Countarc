@@ -6,6 +6,25 @@ import customer_connections as cc,customer_accountant as ca
 from accounting_providers import init as init_accounting
 class CustomerAccountantTests(unittest.TestCase):
     setUp=base.Connections.setUp
+    def test_collection_suppression(self):
+        import collections_work as cw
+        self.seed(self.a)
+        with cc.tenant(self.a) as c:
+            cw.init(c)
+            ca.run(c)
+            item=next(r for r in cw.current(c) if r['ref']=='A')
+            self.assertIn('CAD 100.25',item['message'])
+            form=dict(key=item['key'],version=item['version'],action='Disputed')
+            cw.record(c,form)
+            with self.assertRaises(ValueError):
+                cw.record(c,form)
+            self.assertFalse(next(r for r in cw.current(c) if r['ref']=='A')['message'])
+            with c:
+                c.execute("UPDATE accounting_evidence SET present=0 WHERE id='A'")
+            self.assertFalse(any(r['ref']=='A' for r in cw.current(c)))
+            with c:
+                c.execute('UPDATE source_sync SET last_success=0')
+            self.assertIsNone(cw.current(c))
     def seed(self,owner):
         with cc.tenant(owner) as c:
             cc.save_connection(c,"quickbooks","123",{"access_token":"a","refresh_token":"r"},time.time()+3600)

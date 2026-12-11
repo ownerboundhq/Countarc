@@ -72,6 +72,44 @@ def run():
         assert not re.search(rb'<option value="([0-9a-f]{64})"',page)
         post(url,dict(action='reverse',reason='Incorrect category'))
         assert len(journal())==2 and journal()[1]['lines'][0]==['Inventory',-450]
+        # Settle two previously unpaid invoices with one withdrawal, leaving a partial balance.
+        keys=[]
+        for ref in ('B61','B62'):
+            data=raw.replace(b'A52',ref.encode()).replace(b'01-06',b'01-03')
+            post('/app/documents',dict(kind='bill',file=(io.BytesIO(data),ref+'.eml')))
+            k=hashlib.sha256(data).hexdigest()
+            keys.append(k)
+            f=dict(fields,invoice=ref,date='2025-01-03',payment='')
+            post('/app/supplier/'+k,dict(f,action='preview'))
+            page=client.get('/app/approvals').data.split(('id="bill-'+k+'"').encode())[1]
+            revision=re.search(rb'name="revision" value="([0-9a-f]+)"',page)[1].decode()
+            post('/app/supplier/'+k,dict(f,action='record',revision=revision,checked='yes'))
+        assert len(journal())==4
+        route='/app/supplier-control'
+        post(route,dict(action='due',document=keys[0],due='2025-01-20'))
+        assert b'2025-01-20' in client.get('/app/payables').data
+        allocations={'allocate_'+keys[0]:'3.00','allocate_'+keys[1]:'2.00'}
+        preview=client.post(route,data=dict(csrf=csrf,action='preview',bank=payment,**allocations))
+        assert preview.status_code==200
+        rev=re.search(rb'name="revision" value="([0-9a-f]+)"',preview.data)[1].decode()
+        apply=dict(action='record',bank=payment,checked='yes',revision=rev,**allocations)
+        post(route,apply)
+        post(route,apply)
+        assert len(journal())==5 and journal()[2]["lines"][-1]==['Accounts payable',-500]
+        assert b'CAD 5.00 outstanding' in client.get('/app/payables').data
+        assert b'agree with the supplier journal at CAD 5.00' in client.get('/app/reports').data
+        assert b'supplier_payments' in client.get('/app/supplier.csv').data
+        post('/app/supplier/'+keys[0],dict(action='reverse',reason='Blocked until unapplied'))
+        assert len(journal())==5
+        settlement=next(j for j in journal() if j['kind']=='supplier_payments')
+        post(route,dict(action='undo',payment=settlement['id'],reason='Incorrect split'))
+        assert len(journal())==6 and b'CAD 10.00 outstanding' in client.get('/app/payables').data
+        post(route,apply)
+        assert len(journal())==6  # A stale confirmation cannot reapply a reversed withdrawal.
+        post(route,dict(action='period',month='2025-01',checked='yes',previous='',reason='Review complete'))
+        post(route,apply)
+        assert len(journal())==6
+        assert b'Locked through 2025-01' in client.get('/app/reports').data
         post('/app/documents', dict(kind='receipt', file=(io.BytesIO(b'%PDF-1.4 synthetic receipt'), 'receipt.pdf')))
         post('/app/memory', dict(note='Wholesale payment terms are 30 days.'))
         post('/close/import', dict(month='2025-01',confirmed='yes',accounts=(io.BytesIO(ACCOUNTS),'accounts.csv'),ledger=(io.BytesIO(LEDGER),'ledger.csv')))
