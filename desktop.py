@@ -52,6 +52,7 @@ def build(root, password):
     import customer_connections as cc
     from customer_portal import create_app
     app=create_app()
+    app.config['COUNTARC_DESKTOP']=True
     app.config.update(REFERRER_POLICY='same-origin',SESSION_COOKIE_NAME='countarc_desktop',SESSION_COOKIE_SAMESITE='Strict')
     with cc.registry() as c:
         c.execute("INSERT OR IGNORE INTO customers VALUES(?,?,?)",(LOCAL_OWNER,'desktop@localhost',0))
@@ -112,6 +113,8 @@ def main():
                         began=time.time()
                         ca.run(c)
                         sb.process(c)
+                        import controller
+                        controller.run(c)
                         with c:
                             c.execute("INSERT OR REPLACE INTO worker_status VALUES(1,?,?,'reviewed')",(began,time.time()))
                             c.execute('INSERT OR REPLACE INTO worker_success VALUES(1,?)',(time.time(),))

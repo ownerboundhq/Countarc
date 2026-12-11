@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% macro cash(n) %}{{'{:,.2f}'.format(n/100)}}{% endmacro %}
+{% macro token() %}<input type="hidden" name="csrf" value="{{csrf}}">{% endmacro %}
+{% macro amounts(values) %}{% for k,n in values.items() %}<div class="row"><span>{{k|replace('_',' ')}}</span><strong>{{cash(n)}}</strong></div>{% endfor %}{% endmacro %}
+{% block content %}
+<p class="eyebrow">CAD · {{r.as_of}}</p><h1>Finance</h1>
+<p>Controller checks use the completed months from <a href="/app/reports">Reports</a> and the bank statements in <a href="/app/documents">Documents</a>. Downloaded workpapers contain private financial and payroll data.</p>
+<p><a class="button" href="/app/finance.json">Export workpapers</a></p>
+<section class="card"><h2>Bank reconciliation and close</h2>
+<p>Use the bank REFNUM in the optional bank_reference column on bank lines. When blank, Countarc checks the journal entry ID. Only unique references with identical posting dates and amounts match. Missing references, timing differences and incomplete months stay open.</p>
+{% if chart %}
+<details><summary>Map statements and classify cash flows</summary>
+{% for kind in ['bank','class'] %}
+<form action="/app/finance" method="post">{{token()}}
+<label>Ledger account<select name="account" required>{% for k,name in chart.items() %}<option value="{{k}}">{{name}} · {{k}}</option>{% endfor %}</select></label>
+{% if kind=='bank' %}<label>Statement source<select name="source" required>{% for s in sources %}<option value="{{s}}">{{s}}</option>{% endfor %}</select></label>
+{% else %}<label>Cash flow for this offset account<select name="group">{% for g in ['operating','investing','financing'] %}<option>{{g}}</option>{% endfor %}</select></label>{% endif %}
+<button name="action" value="{{kind}}">Save mapping</button></form>
+{% for k,v in config.get(kind,{}).items() if v %}<form class="row" action="/app/finance" method="post">{{token()}}
+<input type="hidden" name="account" value="{{k}}"><input type="hidden" name="kind" value="{{kind}}">
+<span>{{v.name}} · {{v.group or v.source}}</span><button class="quiet" name="action" value="clear">Clear</button></form>{% endfor %}
+{% endfor %}</details>
+{% endif %}
+{% for m in r.months|reverse %}
+<details><summary>{{m.month}} · {{m.status|replace('_',' ')}} · {{m.matches|length}} matched · {{m.issues|length}} exceptions</summary>
+{% for issue in m.issues[:30] %}<p class="notice">{{issue.code|replace('_',' ')}} · {{issue.account}} {{issue.entry}} {{issue.date}} {% if issue.cents is defined %}{{cash(issue.cents)}}{% endif %}</p>{% endfor %}
+<h3>Income statement</h3>{{amounts(dict(revenue=m.income,expenses=m.expense,profit=m.profit))}}
+<h3>Balance sheet</h3>{{amounts(dict(assets=m.assets,liabilities=m.liabilities,equity=m.equity_including_cumulative_earnings))}}
+<h3>Changes in equity</h3>{{amounts(dict(opening=m.opening_equity,profit=m.profit,direct_changes=m.direct_equity_change,closing=m.equity_including_cumulative_earnings))}}
+<h3>Cash flows</h3><p>Opening {{cash(m.opening_cash)}} · Closing {{cash(m.closing_cash)}}</p>{{amounts(m.cash_flow)}}
+<details><summary>Account breakdown</summary>{% for a in m.accounts %}<div class="row"><span>{{a.name}} · {{a.type}}</span><span>Movement {{cash(a.movement)}} · Balance {{cash(a.reported)}}</span></div>{% endfor %}</details>
+</details>
+{% else %}<p>Import a completed month’s trial balance and journal lines to begin.</p>{% endfor %}
+<h3>Internal close archive</h3>
+<p>After checks pass Countarc retains the month or fiscal year. Changed evidence requires review. External ledgers stay open.</p>
+{% for x in r.closes|reverse %}
+<div class="row"><strong>{{x.period}}</strong><span>{{x.state}}</span></div>
+{% if x.state in ('restatement required','investigate anomalies') %}
+<form method="post" action="/app/finance">{{token()}}
+{% for k in ['period','revision','prior','anomaly_revision'] %}<input type="hidden" name="{{k}}" value="{{x[k]}}">{% endfor %}
+<label>Reason after reviewing current and prior records<input name="reason" maxlength="240" required></label>
+<button name="action" value="decision">{{'Approve restatement' if x.state=='restatement required' else 'Confirm reviewed flags'}}</button></form>{% endif %}
+{% endfor %}<p><a href="/app/close-archive.json">Download retained versions</a></p>
+<h3>Fiscal year-end</h3>
+{% for y in r.years %}<details><summary>{{y.ending}} · {{y.status}}</summary>
+{% if y.status=='blocked' %}<p>Resolve month exceptions before closing. Missing periods {{y.missing|join(', ') or 'none'}}.</p>
+{% else %}{{amounts(dict(income=y.income,expense=y.expense,profit=y.profit,assets=y.assets,liabilities=y.liabilities,equity=y.equity,opening_equity=y.opening_equity,direct_equity_change=y.direct_equity_change,opening_cash=y.opening_cash,closing_cash=y.closing_cash))}}{{amounts(y.cash_flow)}}<p>Review the proposed closing entry in the export before posting.</p>{% endif %}</details>
+{% else %}<p>Requires a full year of monthly evidence ending on the configured calendar month-end.</p>{% endfor %}
+<small>These checks prepare provisional statements. They do not certify completeness or lock your provider’s periods.</small></section>
+<section class="card"><h2>Cash outlook</h2>
+{% if r.forecast %}<p>Starting from {{r.forecast.through}}, using {{r.forecast.history_weeks}} full weeks. Median weekly deposits {{cash(r.forecast.incoming)}} and withdrawals {{cash(r.forecast.outgoing)}}. Stress scenario assumes 20% lower deposits and 10% higher withdrawals. Transfers grouped under the same journal ID and date are netted. Unlinked transfers can distort this projection. Scheduled bills are shown separately.</p>
+<table><tr><th>Week ending</th><th>Base</th><th>Stress</th></tr>{% for w in r.forecast.weeks %}<tr><td>{{w.ending}}</td><td>{{cash(w.base)}}</td><td>{{cash(w.stress)}}</td></tr>{% endfor %}</table>
+{% else %}<p>Waiting for eight full weeks of consecutive checked months ending within the past 35 days. See <a href="/app/payables">Bills</a> for scheduled payments.</p>{% endif %}
+<details><summary>{{r.anomalies|length}} bank transactions to investigate</summary>
+{% for a in r.anomalies[:50] %}<div class="row"><span>{{a.date}} · {{a.code|replace('_',' ')}} · {{a.id[-10:]}}</span><strong>{{cash(a.cents)}}</strong></div>{% endfor %}
+<p>Flags repeated same-day amounts and withdrawals over five times the median of up to 60 previous withdrawals, after at least ten observations. All flagged rows are in the export.</p></details></section>
+{% for kind,title in [('gst','GST/HST preparation'),('payroll','Payroll and remittances')] %}
+<section class="card"><h2>{{title}}</h2>
+{% if kind=='gst' %}<p>Regular method only. Upload supported source amounts by <a href="https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/calculate-prepare-report/instructions-preparing-return.html">CRA line</a>. Include 101, 103 and 106. Optional lines are 104, 107, 110, 111, 205 and 405. Use nonnegative amounts and approved eligible credits only. Review adjustments separately.</p>
+{% else %}<p>Non-Quebec payroll. Enter verified CAD deductions from your payroll system or the <a href="https://www.canada.ca/en/revenue-agency/services/e-services/digital-services-businesses/payroll-deductions-online-calculator.html">CRA calculator</a>. Use employee aliases, never SINs. One consolidated record per employee per pay date. Gross is cash pay. Other deductions do not enter the CRA remittance.</p>{% endif %}
+<details><summary>Prepare from CSV</summary><p>Use YYYY-MM-DD dates, dollar values and these headers</p><code>{{headers[kind]|join(',')}}</code>
+<form action="/app/finance" method="post" enctype="multipart/form-data">{{token()}}
+<label>Start<input type="date" name="start" required></label><label>End<input type="date" name="end" required></label><label>Source CSV<input type="file" name="file" accept=".csv" required></label>
+<label class="check"><input type="checkbox" name="confirmed" value="yes" required> I checked the method, period, source amounts and business.</label>
+<label class="check"><input type="checkbox" name="replace" value="yes"> Replace an existing workpaper for this same period.</label>
+<button name="action" value="{{kind}}">Calculate workpaper</button></form></details>
+{% for period,report in config.get(kind,{}).items()|sort(reverse=true) %}<details><summary>{{report.start}} to {{report.end}} · {{report.records|length}} records</summary>
+{% if report.employees %}<p>{{report.employees}} employee aliases</p>{% endif %}{{amounts(report.totals)}}
+{% if report.journal %}<h3>Payroll journal proposal</h3>{% for account,value in report.journal %}<p>{{account}} · {{'Debit' if value>0 else 'Credit'}} {{cash(value|abs)}}</p>{% endfor %}{% endif %}</details>{% endfor %}
+<small>No filing, direct deposit or remittance is sent.</small></section>
+{% endfor %}
+{% if not desktop %}
+<section class="card"><h2>Gmail invoices</h2>
+{% if mail_status %}<p>{{mail_status[0]}} · {{counts.get('imported',0)}} imported · {{counts.get('duplicate',0)}} duplicates · {{counts.get('unsupported',0)}} unsupported</p>
+<form method="post" action="/app/finance">{{token()}}<button name="action" value="remove_mail">Disconnect Gmail</button></form>{% endif %}
+{% if mail_ready %}<form method="post" action="/app/finance">{{token()}}<p>Create a Gmail label named Countarc. Apply it to supplier invoices only. The worker imports PDF attachments into Documents.</p>
+<label class="check"><input name="consent" type="checkbox" value="yes" required> I understand Google grants mailbox-wide read access. Countarc filters for labelled messages.</label><button name="action" value="gmail">Connect Gmail</button></form>
+{% else %}<p>Gmail authorization is not configured on this host.</p>{% endif %}</section>
+{% if wave_choices or receipts %}<section class="card"><h2>Wave posting</h2>
+{% for k,j in wave_choices.items() %}<form class="row" action="/app/finance" method="post">{{token()}}<input type="hidden" name="document" value="{{k}}">{{j.fields.supplier}} · {{j.fields.invoice}} · CAD {{j.fields.total}}<button name="action" value="wave">Review Wave mapping</button></form>{% endfor %}
+{% for k,state,receipt in receipts %}<p>{{k[:10]}} · {{state}} · {{receipt}}</p>{% endfor %}</section>{% endif %}
+<section class="card"><h2>Subscription</h2>
+{% if billing_on %}<p>Stripe status · {{billing_state or 'no subscription'}}</p>
+<form action="/app/finance" method="post">{{token()}}{% if billing_state in (none,'none') %}<button name="action" value="checkout">Review plan and price on Stripe</button>{% endif %}
+{% if billing_state %}<button class="quiet" name="action" value="portal">Manage subscription</button>{% endif %}</form>
+{% else %}<p>Subscription checkout is unavailable on this host.</p>{% endif %}</section>
+{% endif %}
+{% endblock %}

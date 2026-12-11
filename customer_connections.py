@@ -104,7 +104,11 @@ def begin(provider,browser,owner=None):
     params=dict(client_id=client,response_type="code",redirect_uri=callback(provider),scope=scope,state=state)
     if provider=="google":
         params.update(nonce=nonce,code_challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("="),code_challenge_method="S256")
-    if provider=="wave": params["approval_prompt"]="force"
+    if provider=="wave":
+        params["approval_prompt"]="force"
+        import wave_post
+        if wave_post.enabled():
+            params["scope"]+=" transaction:write"
     return auth+"?"+urllib.parse.urlencode(params)
 def consume(provider,state,browser,owner):
     if not state or len(state)>256: raise ValueError("Invalid authorization state")
@@ -293,12 +297,18 @@ def tick(owner):
             except Exception as e:
                 with c: c.execute("UPDATE connections SET state='retry',detail=?,next_at=? WHERE provider=?",("Provider read failed: "+type(e).__name__,time.time()+300,provider))
         from customer_accountant import run as run_accountant
+        import invoice_mail
+        invoice_mail.sync(c)
         run_accountant(c)
         import supplier_books as sb
         from customer_accountant import exists
         if exists(c,'documents') and exists(c,'business_profile'):
             sb.init(c)
             sb.process(c)
+            import controller
+            controller.run(c)
+            import subscriptions
+            subscriptions.sync(c)
         from writeback import process
         process(c)
         from coordinator import status

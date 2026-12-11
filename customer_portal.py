@@ -20,7 +20,7 @@ def create_app():
         if "browser" not in session: session["browser"]=secrets.token_urlsafe(32)
         if "csrf" not in session: session["csrf"]=secrets.token_urlsafe(32)
         if request.path=="/close/import": request.max_content_length=2100000
-        if request.path in ('/app/import','/app/documents'): request.max_content_length=8_300_000
+        if request.path in ('/app/import','/app/documents','/app/finance'): request.max_content_length=8_300_000
         if request.method=="POST" and request.path!='/internal/cycle' and not hmac.compare_digest(session["csrf"],request.form.get("csrf","")): abort(403)
     @app.after_request
     def headers(r):
@@ -225,6 +225,8 @@ def create_app():
         session.clear();return redirect("/")
     from workspace import web
     app.register_blueprint(web)
+    from finance_portal import finance
+    app.register_blueprint(finance)
     @app.errorhandler(401)
     def sign_in(error):
         if request.path.startswith('/internal/'): return jsonify(error='Unauthorized'),401

@@ -77,6 +77,7 @@ def bank(raw):
     for row,meta in records:
         val=money(row["amount"])*(1 if row["kind"]=="bank_deposit" else -1)
         value=dict(id=row["id"],date=row["date"],cents=val)
+        if row.get("ref"): value["reference"]=digest(row["ref"])
         if row["id"] in txs and txs[row["id"]]!=value: raise ValueError("Changed duplicate OFX transaction")
         txs[row["id"]]=value
     if not txs: raise ValueError("No bank transactions")
@@ -103,7 +104,12 @@ def upload(c,source,raw,confirmed,signed=False):
         if old:
             merged={x["id"]:x for x in old["transactions"]}
             for x in body["transactions"]:
-                if x["id"] in merged and merged[x["id"]]!=x: raise ValueError("Bank transaction changed; investigate original statement")
+                previous=merged.get(x["id"])
+                if previous and previous.get("reference") and not x.get("reference"):
+                    x["reference"]=previous["reference"]
+                if previous and "reference" not in previous and "reference" in x:
+                    previous=dict(previous,reference=x["reference"])
+                if previous and previous!=x: raise ValueError("Bank transaction changed; investigate original statement")
                 merged[x["id"]]=x
             body=dict(transactions=sorted(merged.values(),key=lambda x:(x["date"],x["id"])))
     revision=digest(body)

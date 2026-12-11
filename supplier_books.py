@@ -185,6 +185,8 @@ def reverse(c,key,reason):
     sc.writable(c,date.today().isoformat())
     if any(key in p['allocations'] for p in sc.live(c).values()):
         raise ValueError('Reverse the linked payment in Bills before reversing this invoice.')
+    if ca.exists(c,'wave_postings') and c.execute('SELECT 1 FROM wave_postings WHERE document=?',(key,)).fetchone():
+        raise ValueError('External posting exists. Resolve the Wave entry before correction.')
     old = entries(c).get(key)
     if not old or c.execute('SELECT 1 FROM supplier_reversals WHERE document=?',(key,)).fetchone():
         raise ValueError('No active entry to reverse.')

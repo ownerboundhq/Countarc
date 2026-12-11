@@ -114,9 +114,17 @@ def run():
         post('/app/memory', dict(note='Wholesale payment terms are 30 days.'))
         post('/close/import', dict(month='2025-01',confirmed='yes',accounts=(io.BytesIO(ACCOUNTS),'accounts.csv'),ledger=(io.BytesIO(LEDGER),'ledger.csv')))
         cycle()
-        for path in ['/app', '/app/work', '/app/approvals', '/app/payables', '/app/reports', '/app/documents', '/app/connections', '/app/settings', '/advanced']:
+        for path in ['/app', '/app/work', '/app/approvals', '/app/payables', '/app/reports', '/app/documents', '/app/connections', '/app/settings','/app/finance','/app/finance.json', '/advanced']:
             response = client.get(path)
             assert response.status_code == 200, (path, response.status_code, response.data[:300])
+        for kind,raw in [('gst',b'date,reference,line,amount\n2025-01-02,A,101,100\n2025-01-02,A,103,13\n2025-01-02,B,106,5\n'),
+                         ('payroll',b'date,employee,reference,gross,tax,cpp,cpp2,ei,employer_cpp,employer_cpp2,employer_ei,other\n2025-01-03,E01,P01,1000,120,50,0,15,50,0,21,10\n')]:
+            post('/app/finance',dict(action=kind,start='2025-01-01',end='2025-01-31',confirmed='yes',file=(io.BytesIO(raw),kind+'.csv')))
+        bundle=client.get('/app/finance.json').json
+        assert bundle['gst']['2025-01-01_2025-01-31']['totals']['115']==800
+        assert bundle['payroll']['2025-01-01_2025-01-31']['totals']['net']==80500
+        assert b'805.00' in client.get('/app/finance').data
+        assert client.get('/app/close-archive.json').status_code==200
         reports = client.get('/app/workpapers.json').json
         assert reports[0]['inventory']['provisional_cogs'] == 900
         assert b'Estimated cost of goods sold' in client.get('/app/work').data
