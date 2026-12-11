@@ -10,6 +10,7 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 import customer_connections as cc
 import customer_accountant as ca
 import file_imports as fi
+import supplier_books as sb
 
 web = Blueprint('workspace', __name__)
 
@@ -22,6 +23,7 @@ def owner():
 
 def init(c):
     ca.init(c)
+    sb.init(c)
     c.executescript('''CREATE TABLE IF NOT EXISTS business_profile(
       singleton INTEGER PRIMARY KEY CHECK(singleton=1),name TEXT NOT NULL,country TEXT NOT NULL,
       currency TEXT NOT NULL,year_end TEXT NOT NULL,updated REAL NOT NULL);
@@ -135,6 +137,7 @@ def workspace(section='overview'):
         connections = [dict(r) for r in c.execute('SELECT provider,state,detail FROM connections ORDER BY provider')]
         syncs = {r[0]: r[1] for r in c.execute('SELECT provider,last_success FROM source_sync')}
         work = [dict(r) for r in c.execute("SELECT id,role,kind,state,detail,updated FROM customer_objectives WHERE state<>'inactive' ORDER BY updated DESC LIMIT 100")]
+        supplier = sb.view(c) if section in ("documents","approvals") else None
         documents = [dict(r) for r in c.execute('SELECT id,name,kind,size,created FROM documents ORDER BY created DESC')]
         memory = [dict(r) for r in c.execute('SELECT id,note,created FROM business_memory ORDER BY created DESC')]
         history = c.execute('SELECT start_date FROM customer_settings WHERE singleton=1').fetchone()
@@ -153,7 +156,7 @@ def workspace(section='overview'):
     import customer_shopify as cs
     page = {'approvals':'approvals.html','payables':'payables.html','reports':'reports.html'}.get(section,'workspace.html')
     return render_template(page, section=section, profile=dict(profile) if profile else None,
-        summary=summary, connections=connections, syncs=syncs, work=work, documents=documents,
+        supplier=supplier, summary=summary, connections=connections, syncs=syncs, work=work, documents=documents,
         memory=memory, start=history[0] if history else date.today().replace(day=1).isoformat(),
         today=date.today().isoformat(), csrf=session['csrf'], providers={p:cc.configured(p) for p in cc.OAUTH},
         shopify_configured=cs.configured(), ai_available=ai_available(), worker=dict(worker) if worker else None,
@@ -312,7 +315,12 @@ def upload_document():
     with cc.lock(owner()), cc.tenant(owner()) as c:
         init(c)
         c.execute('INSERT OR IGNORE INTO documents VALUES(?,?,?,?,?,?)', (key, name, kind, cc.seal({'data':base64.b64encode(raw).decode()}), len(raw), time.time()))
-    flash('Document saved. Filing a document does not post an expense or claim tax.')
+        queue(c)
+        if kind in ('receipt','bill') and sb.active(c):
+            sb.process(c,limit=1)
+            flash('Document saved. Check the supplier journal for draft entries.')
+            return redirect('/app/approvals')
+    flash('Document saved. No expense or tax claim was posted.')
     return redirect('/app/documents')
 
 
@@ -389,3 +397,36 @@ def scheduled_cycle():
     result = cycle()
     return jsonify(result), (503 if result['failed'] else 200)
 
+
+
+@web.post('/app/supplier/<key>')
+def supplier_action(key):
+    with cc.lock(owner()), cc.tenant(owner()) as c:
+        init(c)
+        try:
+            if request.form.get('action') == 'reverse':
+                sb.reverse(c,key,request.form.get('reason',''))
+                flash('Reversal recorded in Countarc. The original remains in the journal.')
+            else:
+                sb.review(c,key,request.form)
+                flash('Recorded in Countarc.' if request.form.get('action')=='record' else 'Review the proposed entry below.')
+        except ValueError as exc:
+            flash(str(exc)[:240])
+    return redirect('/app/approvals#bill-'+key)
+
+
+@web.get('/app/supplier.json')
+def supplier_export():
+    with cc.lock(owner()), cc.tenant(owner()) as c:
+        init(c)
+        if not sb.active(c):
+            abort(403)
+        rows = []
+        for table in ('supplier_journals','supplier_reversals'):
+            for body,created in c.execute('SELECT content,created FROM '+table):
+                rows.append(dict(cc.unseal(body),recorded_at=created,kind=table))
+        response = jsonify(currency='CAD',unit='cents',positive='debit',negative='credit',
+                           journal=sorted(rows,key=lambda x:x['recorded_at']))
+        response.headers['Content-Disposition']='attachment; filename="countarc-supplier-journal.json"'
+        response.headers['Cache-Control']='no-store'
+        return response
