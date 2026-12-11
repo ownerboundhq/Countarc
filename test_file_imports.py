@@ -67,3 +67,27 @@ class FileAccountantTests(unittest.TestCase):
         self.assertEqual(c.get("/workpapers.json",base_url=url).json[0]["profit"],9500)
         self.assertEqual(c.get("/",base_url="http://evil.test").status_code,403)
         self.assertEqual(c.post("/import",data={"source":"wave"},base_url=url).status_code,403)
+
+class InventoryReview(unittest.TestCase):
+    def test_payment_and_rollforward(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, COUNTARC_CUSTOMER_DATA=root), closing(cc.tenant(lf.OWNER)) as c:
+            ca.configure(c, True)
+            fi.upload(c, "wave", WAVE, True)
+            source = fi.upload(c, "bank", OFX, True)
+            fi.mapping(c, source, fi.stable("100"))
+            header = b"date,supplier,invoice,cost,total,paid,currency\n"
+            invoice = b"2024-12-31,Mill,A1,4,5,2025-01-06,CAD\n"
+            fi.upload(c, "purchases", header + invoice, True)
+            fi.upload(c, "counts", b"date,cost,currency\n2024-12-01,10,CAD\n2025-01-01,8,CAD\n", True)
+            def reports():
+                ca.run(c)
+                return {r["month"]: r["inventory"] for r in fi.reports(c)}
+            r = reports()
+            self.assertEqual(r["2024-12"]["provisional_cogs"], 600)
+            self.assertEqual(r["2025-01"]["payments"][0]["other_lines"][0]["account"], "Fees")
+            with self.assertRaises(ValueError):
+                fi.upload(c, "purchases", header + invoice * 2, True)
+            fi.upload(c, "wave", b"\n".join(l for l in WAVE.splitlines() if not l.startswith(b"t3,")), True)
+            self.assertEqual(reports()["2025-01"]["payments"][0]["status"], "wave_payment_missing")
+            fi.upload(c, "bank", OFX.replace(b"FITID>3", b"FITID>4"), True)
+            self.assertEqual(reports()["2025-01"]["payments"][0]["status"], "ambiguous_payment")

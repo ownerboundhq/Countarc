@@ -38,6 +38,10 @@ def run():
         post('/app/setup',dict(action='activate'))
         for source, raw, name in [('wave', WAVE, 'ledger.csv'), ('shopify', SHOP, 'orders.csv'), ('bank', OFX, 'bank.ofx')]:
             post('/app/import', dict(source=source, confirmed='yes', file=(io.BytesIO(raw), name)))
+        post('/app/import', dict(source='purchases', confirmed='yes', file=(io.BytesIO(
+            b'date,supplier,invoice,cost,total,paid,currency\n2025-01-01,Mill,A1,4,5,2025-01-06,CAD\n'), 'purchases.csv')))
+        post('/app/import', dict(source='counts', confirmed='yes', file=(io.BytesIO(
+            b'date,cost,currency\n2025-01-01,15,CAD\n2025-02-01,10,CAD\n'), 'counts.csv')))
         post('/app/documents', dict(kind='receipt', file=(io.BytesIO(b'%PDF-1.4 synthetic receipt'), 'receipt.pdf')))
         post('/app/memory', dict(note='Wholesale payment terms are 30 days.'))
         post('/close/import', dict(month='2025-01',confirmed='yes',accounts=(io.BytesIO(ACCOUNTS),'accounts.csv'),ledger=(io.BytesIO(LEDGER),'ledger.csv')))
@@ -46,6 +50,8 @@ def run():
             response = client.get(path)
             assert response.status_code == 200, (path, response.status_code, response.data[:300])
         reports = client.get('/app/workpapers.json').json
+        assert reports[0]['inventory']['provisional_cogs'] == 900
+        assert b'Estimated cost of goods sold' in client.get('/app/work').data
         assert reports[0]['income'] == 10000 and reports[0]['expense'] == 500 and reports[0]['profit'] == 9500
         close=client.get('/close/2025-01.json').json
         assert close['profit']==15000 and close['assets']==165000 and close['final_close'] is False

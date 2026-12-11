@@ -1,4 +1,5 @@
 """Private source-file review. No external calls or ledger writes."""
+import purchase_review
 import csv,io,json,re,hashlib,time
 from collections import defaultdict,Counter
 from datetime import date,datetime
@@ -91,6 +92,7 @@ def upload(c,source,raw,confirmed,signed=False):
     p=permission(c)
     if not p or not p[0] or not confirmed: raise ValueError("Authorize local accountant and confirm source company/currency")
     if source=="wave": body=wave(raw,signed)
+    elif source in ("purchases","counts"): body=purchase_review.parse(source,raw)
     elif source=="shopify": body=shopify(raw)
     elif source=="bank":
         account,body=bank(raw);source="bank:"+account
@@ -125,7 +127,8 @@ def goals(c,as_of):
     orders=data.get("shopify",{}).get("orders",[])
     banks={s:b["transactions"] for s,b in data.items() if s.startswith("bank:")}
     maps=dict(c.execute("SELECT source,account FROM file_bank_map"))
-    months=sorted({r["date"][:7] for r in lines+orders+[x for rows in banks.values() for x in rows] if r["date"]<=as_of.isoformat()})
+    inventory=purchase_review.periods(data,as_of.isoformat())
+    months=sorted({m for m,p in inventory.items() if p["purchases"] or p["payments"] or len(p["counts"])==2} | {r["date"][:7] for r in lines+orders+[x for rows in banks.values() for x in rows] if r["date"]<=as_of.isoformat()})
     result={};opening=defaultdict(int)
     lm=defaultdict(list);om=defaultdict(list);bm=defaultdict(lambda:defaultdict(list))
     for r in lines: lm[r["date"][:7]].append(r)
@@ -137,6 +140,7 @@ def goals(c,as_of):
         os=[x for x in om[m] if x["date"]<=as_of.isoformat()]
         bs={s:[x for x in bm[m][s] if x["date"]<=as_of.isoformat()] for s in banks}
         result[("controller","file_review",m)]=dict(month=m,accounts=accounts,opening=dict(opening),lines=ls,orders=os,banks=bs,maps=maps,wave_present="wave" in data,shopify_present="shopify" in data,partial=m==as_of.isoformat()[:7])
+        if m in inventory: result[("controller","file_review",m)]["inventory"]=inventory[m]
         for l in ls: opening[l["account"]]+=l["cents"]
     return result
 def result(e):
@@ -166,7 +170,8 @@ def result(e):
     for o in e["orders"]:
         a=o["amounts"];t=cohorts[o["currency"]];t["orders"]+=1;t["reported_total"]+=a["total"];t["reported_tax"]+=a["taxes"];t["reported_refunds"]+=a["refunded amount"]
         if o["cancelled"] or o["status"]!="paid" or a["refunded amount"] or a["subtotal"]+a["shipping"]+a["taxes"]!=a["total"]: t["review_orders"]+=1
-    return dict(type="file_review",month=e["month"],partial=e["partial"],status="exceptions_found" if issues else "review_prepared",issues=issues,wave_present=e["wave_present"],shopify_present=e["shopify_present"],journal_count=len(entries),income=-totals["income"],expense=totals["expense"],profit=-totals["income"]-totals["expense"],cumulative_assets=cumulative["asset"],cumulative_liabilities=-cumulative["liability"],cumulative_equity=-cumulative["equity"]-cumulative["income"]-cumulative["expense"],bank_checks=checks,shopify=dict(cohorts),completeness_verified=False,final_close=False)
+    inventory=purchase_review.review(e,entries,issues)
+    return dict(type="file_review",inventory=inventory,month=e["month"],partial=e["partial"],status="exceptions_found" if issues else "review_prepared",issues=issues,wave_present=e["wave_present"],shopify_present=e["shopify_present"],journal_count=len(entries),income=-totals["income"],expense=totals["expense"],profit=-totals["income"]-totals["expense"],cumulative_assets=cumulative["asset"],cumulative_liabilities=-cumulative["liability"],cumulative_equity=-cumulative["equity"]-cumulative["income"]-cumulative["expense"],bank_checks=checks,shopify=dict(cohorts),completeness_verified=False,final_close=False)
 def reports(c):
     p=permission(c)
     if not p or not p[0]: return []
