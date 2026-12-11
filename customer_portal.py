@@ -25,7 +25,7 @@ def create_app():
     @app.after_request
     def headers(r):
         r.headers["Cache-Control"]="no-store"
-        r.headers["Referrer-Policy"]="no-referrer"
+        r.headers["Referrer-Policy"]=app.config.get("REFERRER_POLICY","no-referrer")
         r.headers["X-Content-Type-Options"]="nosniff"
         r.headers["X-Frame-Options"]="DENY"
         return r

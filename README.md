@@ -1,8 +1,12 @@
 # Countarc
 
+## Start the private desktop pilot
+
+[Open the desktop guide](DESKTOP.md) for Windows and Mac launchers, supported imports and data storage. Use this version for a single CAD business without cloud credentials. It includes supplier journals, payment allocation, period controls and month-end checks.
+
 ## Public website
 
-Open [index.html](index.html) in a browser for the marketing homepage. To serve it locally, run `python -m http.server 8080` from a directory containing only index.html (do not expose the repository or data files). The responsive, image-led homepage is separate from the financial application. Beta links point to the existing local workspace and install instructions. No hosted sign-in or public deployment is configured. Photos are remotely loaded from Pexels; credits are in the footer.
+The public homepage uses index.html, app-config.js and the brand folder. Hosted registration requires a configured application URL.
 
 Autonomous accounting employee — private connected-customer pilot.
 

@@ -10,5 +10,15 @@
 <details><summary>Trial balance and account movements</summary><div class="table-scroll"><table><thead><tr><th>Account</th><th>Opening</th><th>Movement</th><th>Computed closing</th><th>Reported closing</th></tr></thead><tbody>{% for a in r.accounts %}<tr><td>{{a.name}}</td><td>{{'%.2f'|format(a.opening/100)}}</td><td>{{'%.2f'|format(a.movement/100)}}</td><td>{{'%.2f'|format(a.computed/100)}}</td><td>{{'%.2f'|format(a.reported/100)}}</td></tr>{% endfor %}</tbody></table></div><p><small>Debit-positive signed balances. Negative amounts represent credit balances.</small></p></details>
 {% for issue in r.issues %}<p class="notice">{{issue.code|replace('_',' ')|title}}{% if issue.account %} · {{issue.account}}{% endif %}{% if issue.difference is defined %} · {{r.currency}} {{'%.2f'|format(issue.difference/100)}}{% endif %}</p>{% endfor %}
 <a href="/close/{{r.month}}.json">Download supporting workpaper</a>
-{% endif %}</section>{% else %}<section class="card"><h2>Add month-end evidence</h2><p>Import the account balances and journal lines for a completed month to prepare these reports.</p><a class="button" href="/advanced">Add close evidence</a></section>{% endfor %}
-{% endblock %}
+{% endif %}</section>{% else %}<section class="card"><h2>Add month-end evidence</h2><p>Import the account balances and journal lines for a completed month to prepare these reports.</p>{% if not desktop %}<a class="button" href="/advanced">Add close evidence</a>{% endif %}</section>{% endfor %}
+<section class="card"><details><summary>Prepare another month-end review</summary>
+<form method="post" action="/close/import" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label>Completed month<input required type="month" name="month"></label>
+<label>Account balances CSV<input required type="file" name="accounts" accept=".csv"></label>
+<code>account_id,name,type,opening,closing,bank_opening,bank_closing</code>
+<label>Journal lines CSV<input required type="file" name="ledger" accept=".csv"></label>
+<code>entry_id,date,account_id,debit,credit</code>
+<p>Use debit-positive balances, separate debit and credit columns for journal lines and a maximum of 1 MB per file.</p>
+<label class="check"><input required type="checkbox" name="confirmed" value="yes"> These complete CAD reports cover the same business and period.</label>
+<button>Check month-end balances</button></form></details></section>{% endblock %}

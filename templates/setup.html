@@ -15,6 +15,9 @@
 <label>Start reviewing records from<input type="date" name="start" value="{{start}}" max="{{today}}" required></label>
 <button name="action" value="business">Continue</button></form>
 {% elif step==2 %}
+{% if desktop %}
+<h1>Bring your records.</h1><p>This workspace runs on your computer. After activation, open Documents to import your ledger, bank statements, invoices and Shopify records. Provider login and cloud AI are off.</p>
+{% else %}
 <h1>Connect your software.</h1><p>Sign in with your provider. Your password stays with them.</p>
 {% for p,label in [('wave','Wave'),('quickbooks','QuickBooks'),('xero','Xero')] %}
 <section class="card"><h2>{{label}}</h2><p>{{states.get(p,'Not connected')|replace('_',' ')|title}}</p>
@@ -24,6 +27,7 @@
 {% if shopify_configured %}<form method="post" action="/shopify/start">{{token()}}<label>Store address<input name="shop" placeholder="your-store.myshopify.com" required></label><button>Connect Shopify</button></form>{% else %}<p>Upload your Shopify order export after setup.</p>{% endif %}</section>
 <section class="card"><h2>Banking</h2>{% if bank %}<button id="bank">Connect bank</button>{% endif %}<p id="bank-status" role="status">{% if not bank %}Upload a bank OFX or QFX statement after setup.{% endif %}</p></section>
 <p>You can add connections later. Supported file imports are available in Documents.</p>
+{% endif %}
 <form method="post" action="/app/setup">{{token()}}<button name="action" value="next">Continue</button> <button class="quiet" name="action" value="back">Back</button></form>
 {% if bank %}<script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script><script>
 const csrf={{csrf|tojson}},btn=document.getElementById('bank'),statusEl=document.getElementById('bank-status');
