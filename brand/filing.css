@@ -1,0 +1,26 @@
+*{box-sizing:border-box}
+body{color:#112044;background:linear-gradient(135deg,#f7faff,#e8f0ff);font:16px/1.5 Arial,sans-serif;margin:0}
+header,main{width:min(1090px,92%);margin:auto;display:flex;justify-content:space-between;align-items:center}
+header{padding:28px 0;border-bottom:1px solid #cedaf3;font-size:14px}
+main{align-items:start;padding:48px 0;gap:6%}
+section{width:54%}aside{width:40%}
+article{background:white;border:1px solid #dce4f7;border-radius:22px;padding:clamp(18px,3vw,34px);box-shadow:0 12px 40px #1445ae0a;margin-bottom:20px}
+small,a,summary,#total{color:#184ed9;font-weight:600}
+small{letter-spacing:.08em;font-size:12px}
+h1,h2{letter-spacing:-.045em;line-height:1.08;font-weight:500;margin:14px 0}
+h1{font-size:clamp(40px,5vw,68px)}h2{font-size:25px}
+form h2{margin-top:32px}
+p{color:#435472}.note{font-size:14px}
+.dates,.row,.confirm{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dates label{width:48%}
+input,button{display:block;background:white;color:inherit;border:1px solid #b6c6e4;border-radius:10px;padding:12px;font:inherit;width:100%;min-width:0}
+input[type=date]{margin-top:6px}
+.row{padding:10px 0;border-bottom:1px solid #dce4f7;font-size:15px;font-variant-numeric:tabular-nums}
+.row input{width:35%;text-align:right;flex-shrink:0}
+summary,button{cursor:pointer}summary{margin:20px 0}
+button{display:inline-block;width:auto;background:#194fe4;color:white;font-weight:bold;border:none;padding:13px 20px;margin:12px 0}
+button:hover{background:#102f8d;color:white}.secondary{background:transparent;color:#194fe4}
+.confirm{margin:22px 0 8px;font-size:14px;justify-content:start}.confirm input{width:21px;height:21px;flex:none}
+#total{display:block;font-size:36px;overflow-wrap:anywhere}b{white-space:nowrap}
+@media(max-width:810px){main{display:block;padding:28px 0}section,aside{width:100%}aside{margin-top:22px}header img{width:120px}input{padding:9px;font-size:16px}}
+@media print{body{background:white}header,main,aside,section{display:block;width:100%;padding:0}#guide,button,form,section p,#review a{display:none}article{border:none;box-shadow:none;padding:0}h1{font-size:28px}.row{padding:2px}#total{font-size:24px}}

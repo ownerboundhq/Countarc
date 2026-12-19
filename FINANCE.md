@@ -1,5 +1,8 @@
 # Countarc Finance pilot
 
+Countarc focuses on [AI tax filing](PROJECT_CHARTER.md). The [GST/HST worksheet](https://ownerboundhq.github.io/Countarc/brand/filing.html) prepares a draft. File separately through the CRA. The tools below support record review. Transfer reviewed totals manually.
+
+
 Install the [desktop edition](DESKTOP.md) for private file review or use the authenticated web application. Activate a CAD business and select **Finance**. The local worker runs while the desktop process is open. Hosted work needs the authenticated scheduler described in [Cloud runtime](CLOUD_RUNTIME.md).
 
 ## Bank and close

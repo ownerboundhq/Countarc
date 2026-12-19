@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Countarc — AI accounting for small businesses</title>
-<meta name="description" content="Review bank activity, trace supplier payments and prepare monthly workpapers with Countarc. Private beta for small businesses.">
+<title>Countarc — AI tax filing for Canadian businesses</title>
+<meta name="description" content="Prepare a Canadian GST/HST draft with local AI help. Review the numbers, print your worksheet and file through the CRA. Free beta.">
 <link rel="icon" href="brand/app-icon.svg">
 <link rel="stylesheet" href="brand/site.css">
 <script src="app-config.js"></script>
@@ -15,16 +15,16 @@
 <header class="wrap">
 <a href="#" aria-label="Countarc home"><img src="brand/logo.svg" width="161" alt="Countarc"></a>
 <nav id="links"><a href="#solutions">Product</a><a href="#how">How it works</a><a href="#connections">Connections</a><a href="#help">FAQ</a><a class="mobile-login" href="#setup" data-app="/login">Sign in</a></nav>
-<div class="actions"><a data-app="/login" href="#setup">Sign in</a><a class="btn" data-app="/register" href="#setup">Get started <span aria-hidden="true"></span></a>
+<div class="actions"><a data-app="/login" href="#setup">Sign in</a><a class="btn" href="brand/filing.html">Start a draft <span aria-hidden="true"></span></a>
 <button id="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="links"><span aria-hidden="true"></span></button></div>
 </header>
 <main id="main">
 <section class="wrap hero">
 <div class="intro">
-<small><i></i> Private beta</small>
-<h1>Your books,<br><em>in focus.</em></h1>
-<p>Countarc is an AI accounting assistant that checks your records, traces payments and flags what needs your attention.</p>
-<div class="actions"><a class="btn" data-app="/register" href="#setup">Get started <span aria-hidden="true"></span></a><a href="#how" class="play"><b aria-hidden="true"></b> See how it works</a></div>
+<small><i></i> Canadian businesses · Free beta</small>
+<h1>AI tax filing<br><em>for business.</em></h1>
+<p>Prepare your GST/HST return with step-by-step help. Check your balance, save a draft and finish filing in your CRA account.</p>
+<div class="actions"><a class="btn" href="brand/filing.html">Start a draft <span aria-hidden="true"></span></a><a href="#how" class="play"><b aria-hidden="true"></b> View example</a></div>
 </div>
 <div class="art" aria-hidden="true">
 <svg viewBox="0 0 620 560">
@@ -35,28 +35,28 @@
 <g id="arc"></g></svg>
 </div>
 </section>
-<section class="wrap integrations" id="connections"><p>Works with records from</p><strong>Wave</strong><strong>Shopify</strong><strong>QuickBooks</strong><strong>Xero</strong></section>
+<section class="wrap integrations" id="connections"><p>Desktop and connected records</p><strong>Wave</strong><strong>Shopify</strong><strong>QuickBooks</strong><strong>Xero</strong></section>
 <section id="solutions"><div class="wrap pad">
-<small>Accounting work</small><h2>From scattered records<br>to a clearer month-end.</h2>
+<small>GST/HST preparation</small><h2>From your books<br>to a tax return.</h2>
 <div class="features">
-<article><svg viewBox="0 0 40 40"><path d="M5 13h29l-7-7M35 27H6l7 7"/></svg><h3>Trace payments</h3><p>Follow an invoice through a bank withdrawal and a Wave entry. Spot missing payments and possible duplicates.</p></article>
-<article><svg viewBox="0 0 40 40"><path d="m3 12 17-9 17 9-17 9zM3 20l17 9 17-9M3 28l17 9 17-9"/></svg><h3>Track inventory costs</h3><p>Estimate the cost of goods sold from monthly counts and purchases. See when missing records could change the result.</p></article>
-<article><svg viewBox="0 0 40 40"><path d="M29 21v15H6V4h16M12 14h7M12 22h6M22 13l5 5L38 6"/></svg><h3>Review the month</h3><p>Open monthly workpapers to see how the numbers were calculated and which items still need a decision.</p></article>
+<article><svg viewBox="0 0 40 40"><path d="M5 13h29l-7-7M35 27H6l7 7"/></svg><h3>Choose your period</h3><p>Start with a completed GST/HST reporting period. Use reconciled Canadian dollar totals from your books.</p></article>
+<article><svg viewBox="0 0 40 40"><path d="m3 12 17-9 17 9-17 9zM3 20l17 9 17-9M3 28l17 9 17-9"/></svg><h3>Check each line</h3><p>Enter sales, tax and eligible credits. Ask the built-in guide about a line and see how the balance changes.</p></article>
+<article><svg viewBox="0 0 40 40"><path d="M29 21v15H6V4h16M12 14h7M12 22h6M22 13l5 5L38 6"/></svg><h3>Review and file</h3><p>Print your draft or save it as a PDF. Verify each line and submit separately through the CRA. Keep your confirmation.</p></article>
 </div></div></section>
 <section id="how" class="wrap pad split">
-<div><small>Interactive example</small><h2>One invoice.<br>Three records.</h2><p>Try a sample supplier payment. Change the evidence to see what Countarc would flag for review.</p>
-<label for="scenario">Choose a scenario</label><select id="scenario"><option>All records present</option><option>Missing Wave entry</option><option>Duplicate withdrawal</option></select></div>
-<div class="sample" aria-live="polite"><div><img src="brand/mark.svg" width="32" alt=""> Payment review <small>Sample · CAD</small></div>
-<div>Supplier invoice #1042<strong>$452.00</strong></div><div>Bank withdrawal<strong id="bank">$452.00</strong></div><div>Wave entry<strong id="wave">$452.00</strong></div>
-<aside id="result">Possible match. Confirm the payee before posting.</aside></div>
+<div><small>Interactive example</small><h2>What will<br>you owe?</h2><p>See how input tax credits affect a sample return with no other adjustments.</p>
+<label for="scenario">Choose a scenario</label><select id="scenario"><option>Standard example</option><option>Higher input tax credits</option><option>No input tax credits</option></select></div>
+<div class="sample" aria-live="polite"><div><img src="brand/mark.svg" width="32" alt=""> GST/HST draft <small>Sample · CAD</small></div>
+<div>Tax collected or collectible<strong>$452.00</strong></div><div>Input tax credits<strong id="bank">$125.00</strong></div><div>Net tax<strong id="wave">$327.00</strong></div>
+<aside id="result">Estimated balance owing · $327.00</aside></div>
 </section>
 <section id="help" class="wrap pad split"><div><small>FAQ</small><h2>Good to know.</h2></div>
-<div><details open><summary>Will Countarc change my books?</summary><p>The file review runs separately from your ledger. It prepares workpapers and highlights exceptions. It doesn’t post entries, move money or file taxes.</p></details>
-<details><summary>Which records can I use?</summary><p>Import Wave and Shopify CSV exports, CAD bank statements in OFX or QFX format, and inventory files. Direct connections depend on the provider and your workspace configuration.</p></details>
-<details><summary>Where do I start?</summary><p>Set up your business, choose your records and activate the accountant. Start with one month and review the exceptions before expanding your history.</p></details>
+<div><details open><summary>Does Countarc submit my return?</summary><p>No. The beta prepares a draft for regular-method Canadian GST/HST. You review it and file separately with the CRA. Personal T1, corporate T2, QST, special methods and additional schedules are outside this beta.</p></details>
+<details><summary>What does the AI do?</summary><p>A small language classifier matches questions to built-in explanations. Fixed formulas calculate your totals. The guide cannot decide credit eligibility or verify your records.</p></details>
+<details><summary>What happens to my numbers?</summary><p>The free worksheet runs in your browser without an account. It does not send your entries to Countarc or save them to a database. Print before leaving. The optional desktop and hosted workspaces have separate storage.</p></details>
 <details><summary>How do I get support?</summary><p><a href="https://github.com/ownerboundhq/Countarc/issues">Report a technical issue</a> without sharing any private financial information. Read the <a href="https://github.com/ownerboundhq/Countarc/blob/main/SECURITY.md">security policy</a> for sensitive issues.</p></details></div></section>
-<section id="setup"><div class="wrap pad"><small>Private beta</small><h2>Start with your records.</h2><p id="beta-copy">Online sign-up isn’t open yet. The private pilot runs on your computer.</p><a class="btn" id="start" data-app="/register" href="https://github.com/ownerboundhq/Countarc/blob/main/DESKTOP.md">View pilot instructions <span aria-hidden="true"></span></a></div></section>
+<section id="setup"><div class="wrap pad"><small>Canadian businesses · Free beta</small><h2>Need to review your records?</h2><p id="beta-copy">Use the optional desktop workspace for bank reconciliation, CSV imports and GST/HST workpapers.</p><a class="btn" id="start" data-app="/register" href="https://github.com/ownerboundhq/Countarc/blob/main/DESKTOP.md">Desktop setup <span aria-hidden="true"></span></a></div></section>
 </main>
-<footer class="wrap"><img src="brand/logo.svg" alt="Countarc" width="133"><a href="brand/index.html">Brand assets</a><a href="https://github.com/ownerboundhq/Countarc/blob/main/SECURITY.md">Security</a><span>© 2026 Countarc</span></footer>
+<footer class="wrap"><img src="brand/logo.svg" alt="Countarc" width="133"><a href="brand/index.html">Brand assets</a><a href="https://github.com/ownerboundhq/Countarc/blob/main/SECURITY.md">Security</a><span>© 2026 Countarc · AI tax filing</span></footer>
 <script src="brand/site.js"></script>
 </body></html>

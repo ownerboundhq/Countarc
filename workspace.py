@@ -214,7 +214,7 @@ def setup_action():
             start = date.fromisoformat(history[0])
             ai = request.form.get('ai') == 'yes'
             if ai and not ai_available():
-                flash('AI is not available yet. You can still start your accountant.')
+                flash('AI is not available yet. You can still start record checks.')
                 return redirect('/app/setup')
             c.execute('INSERT OR REPLACE INTO customer_settings VALUES(1,?)', (start.isoformat(),))
             c.execute("UPDATE connections SET next_at=0 WHERE state IN ('ready','retry','queued')")
@@ -226,7 +226,7 @@ def setup_action():
         c.execute('INSERT OR REPLACE INTO setup_progress VALUES(1,?)', (step,))
         c.commit()
     if step == 4:
-        flash('Your accountant is active. We will review available records and show the results here.')
+        flash('Record checks are active. We will review available records and show the results here.')
         return redirect('/app')
     return redirect('/app/setup')
 
@@ -285,7 +285,7 @@ def import_records():
     except (ValueError, KeyError, ArithmeticError, UnicodeError) as exc:
         flash(str(exc)[:240])
         return redirect('/app/documents')
-    flash('Records imported. Accounting work is available in your workspace.')
+    flash('Records imported. Records is available in your workspace.')
     return redirect('/app/work')
 
 

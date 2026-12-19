@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-CA"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>GST/HST draft · Countarc AI tax filing</title>
+<link rel="icon" href="app-icon.svg"><link rel="stylesheet" href="filing.css">
+<script defer src="filing.js"></script></head>
+<body><header><a href="../"><img src="logo.svg" alt="Countarc home" width="145"></a><span>AI tax filing · Beta</span></header>
+<main><section><small>CANADA &nbsp; / &nbsp; REGULAR METHOD &nbsp; / &nbsp; CAD</small>
+<h1>GST/HST draft</h1>
+<p>Use reviewed totals for one completed reporting period. This worksheet does not submit or pay your return. It excludes special methods, additional schedules and separate sales breakdowns.</p>
+<p class="note">Your entries stay in this tab. Print before leaving. Avoid entering identifiers.</p>
+<noscript>Enable JavaScript to use this worksheet.</noscript>
+<form id="draft" autocomplete="off">
+<h2>1. Reporting period</h2><div class="dates">
+<label>From<input type="date" id="start" required></label>
+<label>To<input type="date" id="end" required></label></div>
+<h2>2. Return amounts</h2><p>Enter zero where applicable. Use positive amounts with up to two decimal places.</p>
+<div id="required"></div>
+<details id="extra"><summary>Adjustments, instalments and other amounts</summary><p>Blank optional lines count as zero.</p><div id="optional"></div></details>
+<label class="confirm"><input type="checkbox" id="check" required>I checked these totals, including optional lines, against my records and confirmed the worksheet covers my return.</label>
+<button>Review draft</button> <button class="secondary" type="reset">Clear</button>
+</form></section>
+<aside><article><small id="state">DRAFT · NOT FILED</small>
+<h2 id="balance">Estimated balance</h2><strong id="total">—</strong>
+<div id="lines" aria-live="polite">Complete the period and three required lines to see the calculation.</div>
+<div id="review" hidden tabindex="-1"><h2>3. File separately</h2>
+<p>Compare each line with the CRA form. If any required information is missing, stop and check the instructions. Submit through the CRA and retain your confirmation.</p>
+<button id="print">Print / Save PDF</button>
+<p><a target="_blank" rel="noopener" href="https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/file-gst-hst-return/how-file/in-your-cra-account.html">Open CRA filing instructions ↗</a></p></div>
+</article>
+<article id="guide"><small>AI LINE GUIDE</small><h2>Ask about a line</h2>
+<p>A local classifier selects a help topic. It cannot determine eligibility or change your numbers.</p>
+<form id="ask" autocomplete="off"><input aria-label="Question" id="question" maxlength="150" placeholder="How is net tax calculated?" required><button>Find explanation</button></form>
+<p role="status" id="answer"></p>
+<a target="_blank" rel="noopener" href="https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/calculate-prepare-report/instructions-preparing-return.html">Check CRA line instructions ↗</a></article></aside>
+</main></body></html>

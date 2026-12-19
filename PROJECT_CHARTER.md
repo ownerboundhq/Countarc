@@ -1,24 +1,25 @@
-# Countarc — Founding Project Charter
-Status: Proposed baseline, subject to founder approval.
-Positioning: The Autonomous Accountant.
+# Countarc · AI tax filing for Canadian businesses
 
-## Mission
-Make day-to-day business accounting autonomous, accurate and affordable for small businesses. Do the accounting rather than teach owners how to do it. Operate continuously without routine prompts; escalate genuine exceptions.
+Countarc helps a business owner turn reconciled records into a GST/HST draft they can check line by line. The owner files through the CRA. The first customer profile is a Canadian online retailer using the regular method with verified sales, tax collected and eligible input tax credits.
 
-## Long-term scope
-Bookkeeping, reconciliation, accounts receivable and payable, receipts, inventory accounting and COGS, sales tax tracking, financial reporting, month-end close, error detection, year-end preparation and proactive financial intelligence.
+## Offer
 
-## Principles
-Autonomous first; deterministic double-entry accounting and calculations; AI for interpretation and exception handling only; traceable source evidence and audit logs; encrypted and tenant-isolated data; authorization for high-risk actions; simple onboarding; integration with existing systems; low operating cost; no silent failures. Never invent missing financial facts.
+The free browser beta prepares one reporting period at a time. Owners enter totals, ask about a line, check the balance and print a draft. The guide selects reviewed explanations by matching similar questions. Arithmetic uses integer cents. No login, cloud model or billing is required.
 
-## Proposed V1
-Canadian Shopify merchants using Wave. Start with one consenting pilot business. Import Shopify orders, refunds, fees and payouts, Wave records where API access permits, and bank statements via CSV. Normalize and deduplicate transactions, reconcile payouts and deposits, propose balanced entries, flag exceptions, and produce a daily summary and month-end reconciliation report. Begin read-only and shadow mode; enable approved writes only after validation. Verify connector capabilities before promising automation. Use Google Cloud with capped costs; no paid infrastructure commitment without approval.
+The optional private workspace supports bank reconciliation, source documents, account mapping and CSV workpapers. Review the figures there and transfer the totals. Keep the evidence tools available to investigate discrepancies before filing.
 
-## Out of scope for V1
-Autonomous money movement, tax filing, payroll execution, complex multinational accounting, replacement of professional tax or assurance services, generic workflow builders, and unsupported integrations. Do not build unrelated features.
+## Business model to test
 
-## Proposed acceptance criteria
-Every imported transaction is accounted for or explicitly flagged; every proposed journal balances; repeated imports create no duplicates; no unauthorized writes; reconciliation totals agree with source statements to the cent or show an explained exception. Validate against a manually reviewed full month of real pilot records. Target at least 90% of routine eligible transactions processed without manual intervention after validation, and measure actual owner time saved. These are targets, not demonstrated results.
+Keep the basic worksheet free. Test a C$29 per return review package with one business at a time. The proposed paid value is a source-linked draft, missing evidence report, prior-period comparison and downloadable record package. These are product targets. Billing is disabled. Do not sell a manual calculator as automated preparation.
 
-## Scope governance
-Every feature must directly reduce accounting work, improve accuracy, or improve required controls. Record scope changes and obtain founder approval before expanding V1. Prioritize a working end-to-end accounting workflow over visual polish or additional integrations. Keep customer data and secrets out of this public repository.
+Start with a consenting Canadian Shopify merchant. Use a completed period and compare each draft line to the independently verified return. Investigate every difference. Repeat with a second period and document owner time, support time, corrections and willingness to pay. Use only fictional figures in public demos. Offer a guided pilot to five independent merchants after both periods reconcile. Do not collect records through public issues.
+
+Track completed drafts, unresolved discrepancies, time to review, repeat use and support cost per return through voluntary pilot interviews. Keep private tax figures out of analytics. Validate price against support, payment processing, infrastructure and review costs before accepting payment.
+
+## Release boundaries
+
+Keep the AI guide separate from calculations and write permissions. Never infer eligibility from a merchant or expense description. For unsupported methods, schedules, QST, T1 or T2, direct users to the appropriate filing process. No direct submission, certification claim, tax payment, guaranteed refund or automatic ledger change.
+
+Before offering transmission, verify the applicable CRA program, authorization, testing and privacy requirements. Require explicit approval of the exact return, prevent duplicate submissions, and retain the filing receipt. A printed draft is never evidence of filing.
+
+For hosted records, preserve tenant isolation, access controls, audit history, explicit consent and existing cost limits. No customer records or secrets in this repository. Resolve privacy, retention, support, business registration and commercial terms before a paid launch.

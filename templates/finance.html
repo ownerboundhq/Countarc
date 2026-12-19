@@ -3,7 +3,7 @@
 {% macro token() %}<input type="hidden" name="csrf" value="{{csrf}}">{% endmacro %}
 {% macro amounts(values) %}{% for k,n in values.items() %}<div class="row"><span>{{k|replace('_',' ')}}</span><strong>{{cash(n)}}</strong></div>{% endfor %}{% endmacro %}
 {% block content %}
-<p class="eyebrow">CAD · {{r.as_of}}</p><h1>Finance</h1>
+<p class="eyebrow">CAD · {{r.as_of}}</p><h1>Tax and finance</h1><p><a href="/brand/filing.html">Prepare a GST/HST draft from reviewed totals</a> or use the CSV workpapers below. The worksheet opens blank.</p>
 <p>Controller checks use the completed months from <a href="/app/reports">Reports</a> and the bank statements in <a href="/app/documents">Documents</a>. Downloaded workpapers contain private financial and payroll data.</p>
 <p><a class="button" href="/app/finance.json">Export workpapers</a></p>
 <section class="card"><h2>Bank reconciliation and close</h2>

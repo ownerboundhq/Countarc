@@ -1,4 +1,12 @@
-# Countarc
+# Countarc · AI tax filing for Canadian businesses
+
+[Open the free GST/HST worksheet](https://ownerboundhq.github.io/Countarc/brand/filing.html) · [Business plan](PROJECT_CHARTER.md) · [Product site](https://ownerboundhq.github.io/Countarc/)
+
+Start with reviewed regular-method totals. Choose the reporting dates, enter source lines, check the calculation and print a draft before leaving. Submit separately through your CRA account. No T1, T2, QST, special methods, additional schedules, payment or direct transmission.
+
+The browser guide uses nearest-neighbour text classification to retrieve fixed explanations. No external model receives worksheet entries. The optional records workspace below runs separately. Its AI features require configuration and consent.
+
+Run locally with `python -m http.server 8000 --bind 127.0.0.1` in a clean checkout without secrets, then open http://127.0.0.1:8000/brand/filing.html.
 
 See [Finance](FINANCE.md) for bank reconciliation, internal closes, financial statements, payroll, GST/HST and hosted integrations.
 
@@ -10,11 +18,11 @@ See [Finance](FINANCE.md) for bank reconciliation, internal closes, financial st
 
 The public homepage uses index.html, app-config.js and the brand folder. Hosted registration requires a configured application URL.
 
-Autonomous accounting employee — private connected-customer pilot.
+## Optional evidence tools
 
 ## Use your own records locally without API credentials
 
-Run `docker compose --profile local up --build accountant`. Open http://localhost:8082 and enter the access key printed in the logs. Start the accountant and upload Wave accounting CSV, Shopify Orders CSV, and CAD OFX bank statement. Confirm the account mapping once. Workpapers update automatically. Data persists in the private Docker volume; do not delete it. Linux/macOS: install requirements-agent.txt and run `python local_files.py` instead. Windows: Docker or WSL.
+Run `docker compose --profile local up --build accountant`. Open http://localhost:8082 and enter the access key printed in the logs. Start record checks and upload Wave accounting CSV, Shopify Orders CSV, and CAD OFX bank statement. Confirm the account mapping once. Workpapers update automatically. Data persists in the private Docker volume; do not delete it. Linux/macOS: install requirements-agent.txt and run `python local_files.py` instead. Windows: Docker or WSL.
 
 Local-only pilot. Supported flat Wave export layouts need validation on actual customer files. Shopify order totals are cohorts, not recognized sales; date/amount matches are candidates, not verified reconciliation. No complete books, final close, live AI, or accounting write-back. Raw financial evidence is stored without database encryption; use an encrypted disk and restrict local access.
 

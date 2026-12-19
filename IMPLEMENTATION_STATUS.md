@@ -1,5 +1,8 @@
 # Implementation evidence — 2026-11-29
 
+Countarc focuses on [AI tax filing](PROJECT_CHARTER.md). The [GST/HST worksheet](https://ownerboundhq.github.io/Countarc/brand/filing.html) prepares a draft. File separately through the CRA. The following historical notes describe the supporting accounting engine and its original goals.
+
+
 Baseline: ccb43bf1769e8488483bf1c4397241d7bae20391. Entire tracked tree inspected; local clone failed DNS; Flask unavailable in local environment. Local standard-library test_settlement ran 6/6 passing on reconstructed settlement code and test fixture; First integrated GitHub Actions run 46302554006: 14 tests passed, 0 failures; compileall passed.
 
 - [x] Local evidence-gated payout settlement, atomic receipt and journal, restart idempotency, stale receipt verification, 12-month limited synthetic settlement fixture.

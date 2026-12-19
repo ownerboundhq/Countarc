@@ -16,9 +16,9 @@ ORIGIN = 'http://127.0.0.1:8083'
 LOCAL_OWNER = hashlib.sha256(b'Countarc private desktop owner v1').hexdigest()
 LOGIN = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Countarc · Private workspace</title><link rel="stylesheet" href="/static/workspace.css">
+<title>Countarc · Private tax workspace</title><link rel="stylesheet" href="/static/workspace.css">
 <main><section class="card login"><img src="/brand/logo.svg" width="160" alt="Countarc">
-<h1>Private workspace</h1><p>Enter the access key shown in the Countarc window on this computer.</p>
+<h1>Private tax workspace</h1><p>Enter the access key shown in the Countarc window on this computer.</p>
 <form method="post" action="/unlock"><input type="hidden" name="csrf" value="{{session.csrf}}">
 <label>Access key<input name="key" type="password" autocomplete="off" autofocus required></label>
 <button>Open my books</button></form></section></main></html>"""

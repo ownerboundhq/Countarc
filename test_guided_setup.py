@@ -28,7 +28,7 @@ class GuidedSetup(unittest.TestCase):
         with cc.tenant(self.user) as c:self.assertIsNone(c.execute('SELECT * FROM business_profile').fetchone())
         self.assertIn(b'Connect your software',self.business().data)
         self.assertIn(b'Connect your software',self.client.get('/app').data)
-        self.assertIn(b'Start your accountant',self.post(action='next').data)
+        self.assertIn(b'Start record checks',self.post(action='next').data)
         self.post(action='activate')
         with cc.tenant(self.user) as c:
             self.assertEqual(c.execute('SELECT step FROM setup_progress').fetchone()[0],4)

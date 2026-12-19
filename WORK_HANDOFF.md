@@ -1,5 +1,8 @@
 # Countarc — engineering completion handoff
 
+Countarc focuses on [AI tax filing](PROJECT_CHARTER.md). The [GST/HST worksheet](https://ownerboundhq.github.io/Countarc/brand/filing.html) prepares a draft. File separately through the CRA. The following historical notes describe the supporting accounting engine and its original goals.
+
+
 ## Live activation checkpoint (2026-12-01)
 
 - Baseline main `0e1991d6`. GitHub accounting tests succeeded in run 46781468453. Deployment run 46781715423 skipped the deploy job before its first step. The Pages copy of app-config.js still has an empty hosted origin.

@@ -1,4 +1,7 @@
 # Mandatory autonomy release gate
+
+Countarc focuses on [AI tax filing](PROJECT_CHARTER.md). The [GST/HST worksheet](https://ownerboundhq.github.io/Countarc/brand/filing.html) prepares a draft. File separately through the CRA. The following historical notes describe the supporting accounting engine and its original goals.
+
 Autonomy is pass/fail, not optional. After initial onboarding and authorization, routine accounting must run without prompts, manual imports where live connectors are supported, or manual initiation. Countarc owns scheduling, durable task state, retries, source synchronization, deterministic posting, reconciliation, exception investigation, verification and reporting. Gemini is an interchangeable reasoning provider, not the scheduler or ledger authority.
 
 ## Release acceptance

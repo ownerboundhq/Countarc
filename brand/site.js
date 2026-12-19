@@ -8,11 +8,9 @@ el('links').onclick=()=>toggle(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
 el('scenario').onchange=()=>{
   const n=el('scenario').selectedIndex;
-  el('wave').textContent=n===1?'Missing':'$452.00';
-  el('bank').textContent=n===2?'2 × $452.00':'$452.00';
-  el('result').textContent=['Possible match. Confirm the payee before posting.',
-    'Wave entry missing. Check the ledger before recording another payment.',
-    'Two withdrawals fit this invoice. Check both bank references.'][n];
+  el('wave').textContent=['$327.00','−$48.00','$452.00'][n];
+  el('bank').textContent=['$125.00','$500.00','$0.00'][n];
+  el('result').textContent=['Estimated balance owing · $327.00','Estimated refund · $48.00','Estimated balance owing · $452.00'][n];
 };
 try {
   const url=new URL(window.COUNTARC_APP_URL);
@@ -22,7 +20,7 @@ try {
     el('start').firstChild.textContent='Create account ';
   } else throw Error();
 } catch {
-  document.querySelectorAll('[data-app="/login"]').forEach(a=>{a.textContent='Pilot guide';a.href=el('start').href});
+  document.querySelectorAll('[data-app="/login"]').forEach(a=>{a.textContent='Desktop guide';a.href=el('start').href});
 }
 // Rotate a stack of thin crescent sections through a quarter turn.
 const arc=el('arc');

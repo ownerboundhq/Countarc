@@ -34,7 +34,7 @@ def run():
         post('/app/setup', dict(action='business',name='Synthetic Business',country='CA',currency='CAD',business_type='retail',year_end='12-31',start='2025-01-01'))
         assert b'Connect your software' in client.get('/app/setup').data
         post('/app/setup',dict(action='next'))
-        assert b'Start your accountant' in client.get('/app/setup').data
+        assert b'Start record checks' in client.get('/app/setup').data
         post('/app/setup',dict(action='activate'))
         for source, raw, name in [('wave', WAVE, 'ledger.csv'), ('shopify', SHOP, 'orders.csv'), ('bank', OFX, 'bank.ofx')]:
             post('/app/import', dict(source=source, confirmed='yes', file=(io.BytesIO(raw), name)))
