@@ -1,12 +1,12 @@
-# Countarc · AI tax filing for Canadian businesses
+# Countarc · AI tax preparation for businesses worldwide
 
-[Open the free GST/HST worksheet](https://ownerboundhq.github.io/Countarc/brand/filing.html) · [Business plan](PROJECT_CHARTER.md) · [Product site](https://ownerboundhq.github.io/Countarc/)
+[Start with your filing country](https://ownerboundhq.github.io/Countarc/) · [Business plan](PROJECT_CHARTER.md) · [Canadian adjustments](https://ownerboundhq.github.io/Countarc/brand/filing.html)
 
-Start with reviewed regular-method totals. Choose the reporting dates, enter source lines, check the calculation and print a draft before leaving. Submit separately through your CRA account. No T1, T2, QST, special methods, additional schedules, payment or direct transmission.
+Choose a country or territory, reporting period and currency. Add UTF-8 CSV transactions or individual English text invoice PDFs. Try the UK example without supplying records. Exclude the duplicate, verify the totals and select local lines to preview the VAT workpaper.
 
-The browser guide uses nearest-neighbour text classification to retrieve fixed explanations. No external model receives worksheet entries. The optional records workspace below runs separately. Its AI features require configuration and consent.
+The public workspace runs locally in the browser. CSV parsing uses Papa Parse 5.5.3. Invoice extraction uses PDF.js 4.10.38 with evaluation disabled and a local worker. The worker file is the base64-encoded gzip of pdf.worker.min.mjs from the same distribution. Country codes use i18n-iso-countries. The globe uses Natural Earth geometry from world-atlas. Licences are in brand/vendor. Run a local HTTP server from a clean checkout without secrets using `python -m http.server 8000 --bind 127.0.0.1`. Open http://127.0.0.1:8000/. PDF extraction requires a modern browser with module workers and DecompressionStream support.
 
-Run locally with `python -m http.server 8000 --bind 127.0.0.1` in a clean checkout without secrets, then open http://127.0.0.1:8000/brand/filing.html.
+A nearest-neighbour classifier compares English descriptions with a small example set using character trigrams. It proposes categories only. Dates, amounts and credits require user review. Image OCR, currency conversion, tax residency, income tax, full returns and direct transmission are outside this beta. The optional CAD records workspace remains separate.
 
 See [Finance](FINANCE.md) for bank reconciliation, internal closes, financial statements, payroll, GST/HST and hosted integrations.
 
@@ -16,7 +16,7 @@ See [Finance](FINANCE.md) for bank reconciliation, internal closes, financial st
 
 ## Public website
 
-The public homepage uses index.html, app-config.js and the brand folder. Hosted registration requires a configured application URL.
+The public homepage uses index.html and the brand folder. The Flask application exposes the same workflow at /prepare.
 
 ## Optional evidence tools
 

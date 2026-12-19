@@ -1,62 +1,63 @@
 <!doctype html>
-<html lang="en-CA">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Countarc — AI tax filing for Canadian businesses</title>
-<meta name="description" content="Prepare a Canadian GST/HST draft with local AI help. Review the numbers, print your worksheet and file through the CRA. Free beta.">
-<link rel="icon" href="brand/app-icon.svg">
-<link rel="stylesheet" href="brand/site.css">
-<script src="app-config.js"></script>
-<!-- hosted-config -->
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="wrap">
-<a href="#" aria-label="Countarc home"><img src="brand/logo.svg" width="161" alt="Countarc"></a>
-<nav id="links"><a href="#solutions">Product</a><a href="#how">How it works</a><a href="#connections">Connections</a><a href="#help">FAQ</a><a class="mobile-login" href="#setup" data-app="/login">Sign in</a></nav>
-<div class="actions"><a data-app="/login" href="#setup">Sign in</a><a class="btn" href="brand/filing.html">Start a draft <span aria-hidden="true"></span></a>
-<button id="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="links"><span aria-hidden="true"></span></button></div>
-</header>
-<main id="main">
-<section class="wrap hero">
-<div class="intro">
-<small><i></i> Canadian businesses · Free beta</small>
-<h1>AI tax filing<br><em>for business.</em></h1>
-<p>Prepare your GST/HST return with step-by-step help. Check your balance, save a draft and finish filing in your CRA account.</p>
-<div class="actions"><a class="btn" href="brand/filing.html">Start a draft <span aria-hidden="true"></span></a><a href="#how" class="play"><b aria-hidden="true"></b> View example</a></div>
-</div>
-<div class="art" aria-hidden="true">
-<svg viewBox="0 0 620 560">
-<defs>
-<linearGradient id="edge" x2="0.8" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#99cfff"/><stop offset="1" stop-color="#1049d8"/></linearGradient>
-<linearGradient id="glass" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#071d96"/><stop offset=".25" stop-color="#144dff"/><stop offset=".64" stop-color="#569aff"/><stop offset=".92" stop-color="#aeeaff"/><stop offset="1" stop-color="#487ffd"/></linearGradient>
-</defs>
-<g id="arc"></g></svg>
-</div>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; worker-src 'self' blob:; form-action 'none'; base-uri 'none'">
+<title>Countarc — AI tax preparation for businesses worldwide</title>
+<meta name="description" content="Choose a country and turn invoices and transactions into a reviewed tax file. Prepare selected GST and VAT workpapers in your browser.">
+<link rel="icon" href="brand/app-icon.svg"><link rel="stylesheet" href="brand/global.css">
+<script defer src="brand/vendor/papaparse.min.js"></script><script defer src="brand/regions.js"></script>
+<script defer src="brand/reader.js"></script><script defer src="brand/global.js"></script>
+</head><body>
+<header class="wrap"><a href="./" aria-label="Countarc home"><img src="brand/logo.svg" alt="Countarc" width="154"></a>
+<nav><!-- hosted-links --><a href="#how">How it works</a><a href="#coverage">Coverage</a><a href="#privacy">Privacy</a></nav>
+<button class="outline" id="example">Try an example →</button></header>
+<main>
+<div id="landing">
+<section class="hero wrap">
+<div class="pitch"><div class="tag"><i></i> AI tax preparation · Beta</div>
+<h1>Where do you<br> <em>file taxes?</em></h1>
+<p>Choose your country and add your business records. Countarc sorts transactions, checks the numbers and builds a tax file for review.</p>
+<form id="begin"><label for="country">Filing country or territory</label>
+<div class="bar"><select required id="country"><option value="">Select a country</option></select><button>Continue <span>→</span></button></div>
+<div class="muted" id="availability" aria-live="polite">Worldwide record review · GST/VAT drafts in 3 countries</div></form></div>
+<div class="art" aria-hidden="true"><img src="brand/world.svg" alt=""><div class="pin one"><b>CA</b> GST/HST</div><div class="pin two"><b>GB</b> VAT</div><div class="pin three"><b>AU</b> GST</div></div>
 </section>
-<section class="wrap integrations" id="connections"><p>Desktop and connected records</p><strong>Wave</strong><strong>Shopify</strong><strong>QuickBooks</strong><strong>Xero</strong></section>
-<section id="solutions"><div class="wrap pad">
-<small>GST/HST preparation</small><h2>From your books<br>to a tax return.</h2>
-<div class="features">
-<article><svg viewBox="0 0 40 40"><path d="M5 13h29l-7-7M35 27H6l7 7"/></svg><h3>Choose your period</h3><p>Start with a completed GST/HST reporting period. Use reconciled Canadian dollar totals from your books.</p></article>
-<article><svg viewBox="0 0 40 40"><path d="m3 12 17-9 17 9-17 9zM3 20l17 9 17-9M3 28l17 9 17-9"/></svg><h3>Check each line</h3><p>Enter sales, tax and eligible credits. Ask the built-in guide about a line and see how the balance changes.</p></article>
-<article><svg viewBox="0 0 40 40"><path d="M29 21v15H6V4h16M12 14h7M12 22h6M22 13l5 5L38 6"/></svg><h3>Review and file</h3><p>Print your draft or save it as a PDF. Verify each line and submit separately through the CRA. Keep your confirmation.</p></article>
-</div></div></section>
-<section id="how" class="wrap pad split">
-<div><small>Interactive example</small><h2>What will<br>you owe?</h2><p>See how input tax credits affect a sample return with no other adjustments.</p>
-<label for="scenario">Choose a scenario</label><select id="scenario"><option>Standard example</option><option>Higher input tax credits</option><option>No input tax credits</option></select></div>
-<div class="sample" aria-live="polite"><div><img src="brand/mark.svg" width="32" alt=""> GST/HST draft <small>Sample · CAD</small></div>
-<div>Tax collected or collectible<strong>$452.00</strong></div><div>Input tax credits<strong id="bank">$125.00</strong></div><div>Net tax<strong id="wave">$327.00</strong></div>
-<aside id="result">Estimated balance owing · $327.00</aside></div>
-</section>
-<section id="help" class="wrap pad split"><div><small>FAQ</small><h2>Good to know.</h2></div>
-<div><details open><summary>Does Countarc submit my return?</summary><p>No. The beta prepares a draft for regular-method Canadian GST/HST. You review it and file separately with the CRA. Personal T1, corporate T2, QST, special methods and additional schedules are outside this beta.</p></details>
-<details><summary>What does the AI do?</summary><p>A small language classifier matches questions to built-in explanations. Fixed formulas calculate your totals. The guide cannot decide credit eligibility or verify your records.</p></details>
-<details><summary>What happens to my numbers?</summary><p>The free worksheet runs in your browser without an account. It does not send your entries to Countarc or save them to a database. Print before leaving. The optional desktop and hosted workspaces have separate storage.</p></details>
-<details><summary>How do I get support?</summary><p><a href="https://github.com/ownerboundhq/Countarc/issues">Report a technical issue</a> without sharing any private financial information. Read the <a href="https://github.com/ownerboundhq/Countarc/blob/main/SECURITY.md">security policy</a> for sensitive issues.</p></details></div></section>
-<section id="setup"><div class="wrap pad"><small>Canadian businesses · Free beta</small><h2>Need to review your records?</h2><p id="beta-copy">Use the optional desktop workspace for bank reconciliation, CSV imports and GST/HST workpapers.</p><a class="btn" id="start" data-app="/register" href="https://github.com/ownerboundhq/Countarc/blob/main/DESKTOP.md">Desktop setup <span aria-hidden="true"></span></a></div></section>
-</main>
-<footer class="wrap"><img src="brand/logo.svg" alt="Countarc" width="133"><a href="brand/index.html">Brand assets</a><a href="https://github.com/ownerboundhq/Countarc/blob/main/SECURITY.md">Security</a><span>© 2026 Countarc · AI tax filing</span></footer>
-<script src="brand/site.js"></script>
+<section class="tint" id="how"><div class="wrap pad"><small>From upload to review</small><h2>Every figure has a source.</h2>
+<div class="grid"><article><b>01</b><h3>Bring your records</h3><p>Add a CSV export or text-based invoice PDFs for one business, period and currency. Files are processed on this device.</p></article>
+<article><b>02</b><h3>Resolve the exceptions</h3><p>Check suggested categories, unclear amounts and potential duplicates. Correct a line and see the totals change.</p></article>
+<article><b>03</b><h3>Take your tax file</h3><p>Download the reviewed ledger and print your summary, including supported GST or VAT lines. Submit separately through your filing provider.</p></article></div></div></section>
+<section class="wrap pad split" id="coverage"><div><small>Coverage</small><h2>What can I prepare?</h2></div><div>
+<details open><summary>All countries and territories</summary><p>Prepare a single-currency transaction summary and a categorized ledger. These are supporting records. Income tax, corporate returns and direct submission are unavailable.</p></details>
+<details><summary>Canada, United Kingdom and Australia</summary><p>Prepare selected lines for Canadian regular-method GST/HST, UK standard VAT or Australian Simpler BAS GST. Only simple domestic transactions with verified tax amounts are supported. No special schemes or cross-border transactions.</p><a href="brand/filing.html">Open the Canadian adjustments worksheet ↗</a></details>
+<details id="privacy"><summary>Privacy and storage</summary><p>The document reader runs in your browser. No files are sent to a model or saved to a Countarc account. Download your work before closing this tab. Keep exported files private.</p></details>
+<details><summary>How does the AI work?</summary><p>A small English-language classifier suggests categories from descriptions. Document parsing and tax calculations use fixed rules. You confirm the amounts and whether tax credits qualify.</p></details>
+</div></section></div>
+<section class="wrap pad" id="desk" hidden>
+<div class="between"><small id="badge"></small><button class="outline" id="reset">Start over</button></div>
+<h2 id="heading" tabindex="-1">Add your records</h2>
+<p id="scope"></p>
+<form id="settings">
+<div class="fields"><label>Period starts<input type="date" id="from" required></label><label>Period ends<input type="date" id="until" required></label><label>Currency<select id="currency" required></select></label></div>
+<div id="drop"><label class="upload">Choose files<input id="files" type="file" multiple accept=".csv,.pdf"></label>
+<h3>or drop your files here</h3><p>CSV transactions or text invoice PDFs · 12 files · 12 MB total</p>
+<div id="names"></div></div>
+<details open><summary>What should my file contain?</summary><p>Use UTF-8 CSV with dates in YYYY-MM-DD, signed gross amounts (+ sales, − purchases), decimal points and an optional positive tax column. Use one currency. PDF extraction looks for English invoice labels and ISO dates. Verify each figure. Image scans and bank statement PDFs are unsupported.</p><a download href="brand/transactions.csv">Download CSV template ↓</a></details>
+<button id="analyze">Analyze records →</button></form>
+<div id="alert" role="status"></div>
+<div id="work" hidden>
+<div class="grid stats" id="stats"></div>
+<p id="issues" role="status"></p>
+<div class="between"><h3>Source records</h3><label class="inline"><input type="checkbox" id="filter"> Only flagged rows</label></div>
+<p>Amounts include tax. Use a minus sign for purchases. Avoid importing both an invoice and its bank entry. Duplicate detection compares date, description and absolute amount. Enter positive tax amounts, including explicit zeros. Select Exclude for transfers and duplicates. Category suggestions are editable. For PDFs check the original invoice, especially the date, sign and currency.</p>
+<div class="table"><table><thead><tr><th>Source / description</th><th>Date</th><th>Gross</th><th>Tax</th><th>Category</th><th>Review</th></tr></thead><tbody id="rows"></tbody></table></div>
+<h3>Prepare your file</h3>
+<label class="inline"><input type="checkbox" id="confirm">I verified the source records, period, amounts, currency, exclusions and possible duplicates.</label>
+<label class="inline" id="local"><input type="checkbox" id="eligible"><span id="rules"></span></label>
+<button id="prepare">Prepare review package →</button>
+<div id="package" hidden tabindex="-1"><small>Draft · Not submitted</small><h2 id="kind"></h2><p id="period"></p><div id="summary"></div>
+<p id="limit"></p><a id="authority" target="_blank" rel="noopener">Official filing guidance ↗</a>
+<div><button id="save">Download ledger ↓</button> <button class="outline" id="print">Print / Save PDF</button></div></div>
+</div></section></main>
+<footer class="wrap"><img src="brand/logo.svg" width="125" alt="Countarc"><a href="https://github.com/ownerboundhq/Countarc/blob/main/SECURITY.md">Security</a><span>© 2026 Countarc</span></footer>
 </body></html>

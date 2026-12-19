@@ -1,25 +1,26 @@
-# Countarc · AI tax filing for Canadian businesses
+# Countarc · Global tax preparation
 
-Countarc helps a business owner turn reconciled records into a GST/HST draft they can check line by line. The owner files through the CRA. The first customer profile is a Canadian online retailer using the regular method with verified sales, tax collected and eligible input tax credits.
+An owner chooses where the business files, adds source records, resolves exceptions and leaves with a reviewable tax file. Every number must trace to a source. A filing claim requires verified country, tax type, reporting period, eligibility and submission support.
 
-## Offer
+## First customer and offer
 
-The free browser beta prepares one reporting period at a time. Owners enter totals, ask about a line, check the balance and print a draft. The guide selects reviewed explanations by matching similar questions. Arithmetic uses integer cents. No login, cloud model or billing is required.
+Start with small businesses that repeatedly turn English-language invoices and transaction exports into domestic indirect-tax figures. The buyer is the owner or bookkeeper responsible for the filing. Measure the time spent gathering evidence, correcting categories and resolving duplicate records.
 
-The optional private workspace supports bank reconciliation, source documents, account mapping and CSV workpapers. Review the figures there and transfer the totals. Keep the evidence tools available to investigate discrepancies before filing.
+The browser beta is free. It creates a ledger and printable transaction summary for a single currency. Test a paid per-period review package only when the product can reconcile invoices against separate bank evidence, show source-linked local adjustments and reuse verified mappings. Compare manual time, corrections and willingness to pay with independent pilot businesses in each initial market. No paid plan, registration or billing is active.
 
-## Business model to test
+## Coverage
 
-Keep the basic worksheet free. Test a C$29 per return review package with one business at a time. The proposed paid value is a source-linked draft, missing evidence report, prior-period comparison and downloadable record package. These are product targets. Billing is disabled. Do not sell a manual calculator as automated preparation.
+| Filing location | Supported draft | Official reference |
+| --- | --- | --- |
+| Canada | Regular GST/HST lines 101, 103, 106 and 109 | [CRA](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/calculate-prepare-report/instructions-preparing-return.html) |
+| United Kingdom | Selected VAT boxes 1, 4, 5, 6 and 7 | [HMRC](https://www.gov.uk/guidance/how-to-fill-in-and-submit-your-vat-return-vat-notice-70012) |
+| Australia | Simpler BAS GST labels G1, 1A and 1B | [ATO](https://www.ato.gov.au/businesses-and-organisations/preparing-lodging-and-paying/business-activity-statements-bas/goods-and-services-tax-gst/simpler-bas-gst-bookkeeping-guide) |
+| Other locations | Transaction summary and categorized ledger | Local rules unavailable |
 
-Start with a consenting Canadian Shopify merchant. Use a completed period and compare each draft line to the independently verified return. Investigate every difference. Repeat with a second period and document owner time, support time, corrections and willingness to pay. Use only fictional figures in public demos. Offer a guided pilot to five independent merchants after both periods reconcile. Do not collect records through public issues.
+Use only verified domestic amounts and eligible tax credits in the matching currency. Special methods, cross-border transactions, adjustments and incomplete periods are outside automatic workpapers. Do not combine bank entries and invoices for the same event. Flagged rows must be resolved before export. No personal or corporate income tax calculation, official submission or payment.
 
-Track completed drafts, unresolved discrepancies, time to review, repeat use and support cost per return through voluntary pilot interviews. Keep private tax figures out of analytics. Validate price against support, payment processing, infrastructure and review costs before accepting payment.
+## Expansion criteria
 
-## Release boundaries
+For each new tax and jurisdiction, document the supported entity, filing period, exclusions, official source and effective dates. Obtain independent local review. Test against anonymized reference returns including rounding, refunds, amendments, zero activity, missing evidence and exceptional transactions. Block unsupported cases. Validate every update against a previous reference period.
 
-Keep the AI guide separate from calculations and write permissions. Never infer eligibility from a merchant or expense description. For unsupported methods, schedules, QST, T1 or T2, direct users to the appropriate filing process. No direct submission, certification claim, tax payment, guaranteed refund or automatic ledger change.
-
-Before offering transmission, verify the applicable CRA program, authorization, testing and privacy requirements. Require explicit approval of the exact return, prevent duplicate submissions, and retain the filing receipt. A printed draft is never evidence of filing.
-
-For hosted records, preserve tenant isolation, access controls, audit history, explicit consent and existing cost limits. No customer records or secrets in this repository. Resolve privacy, retention, support, business registration and commercial terms before a paid launch.
+Before transmitting, verify local filing authority requirements, privacy rules, credentials and certification. Show the exact final return, obtain user authorization, prevent resubmission and retain a verifiable receipt. Keep cloud credentials and customer data outside the public repository. Retain existing infrastructure spending limits.

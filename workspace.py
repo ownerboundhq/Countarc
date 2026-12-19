@@ -61,9 +61,14 @@ def ai_available():
 def landing():
     if session.get('owner'):
         return redirect('/app')
+    return prepare_global()
+
+
+@web.get('/prepare')
+def prepare_global():
     page = Path(__file__).with_name('index.html').read_text(encoding='utf-8')
     # The same marketing page works on Pages and the hosted application.
-    return Response(page.replace('<!-- hosted-config -->', '<script>window.COUNTARC_APP_URL=location.origin;</script>'), mimetype='text/html')
+    return Response(page.replace('<!-- hosted-links -->', '<a href="/app">Workspace</a>' if session.get('owner') else '<a href="/login">Sign in</a>'), mimetype='text/html')
 
 
 @web.get('/login')

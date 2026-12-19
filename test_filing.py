@@ -17,6 +17,7 @@ class FilingTests(unittest.TestCase):
             for width in (375, 1280):
                 page.set_viewport_size({'width': width, 'height': 900})
                 self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            page.locator("#coverage summary").nth(1).click()
             page.locator('a[href="brand/filing.html"]').last.click()
             page.fill('#start', '2025-01-01')
             page.fill('#end', '2025-03-31')
